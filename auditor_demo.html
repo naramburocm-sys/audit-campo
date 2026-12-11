@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Auditoría de Servicio en Campo (Solo Demo) | Autoventa</title>
+    <!-- Tailwind CSS para diseño moderno tipo SaaS Mobile-First -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para analítica visual -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet.js para mapas interactivos y radar GPS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                            900: '#78350f',
+                        },
+                        slate: {
+                            850: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f8fafc;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .option-btn input:checked + div {
+            background-color: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+            box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.2);
+        }
+        .option-btn-positive input:checked + div {
+            background-color: #059669;
+            border-color: #059669;
+            color: white;
+        }
+        .option-btn-warning input:checked + div {
+            background-color: #d97706;
+            border-color: #d97706;
+            color: white;
+        }
+        .option-btn-negative input:checked + div {
+            background-color: #e11d48;
+            border-color: #e11d48;
+            color: white;
+        }
+        .star-active {
+            color: #f59e0b;
+            transform: scale(1.1);
+        }
+        #field-map {
+            z-index: 10;
+        }
+        .map-fullscreen {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            z-index: 9999 !important;
+            border-radius: 0 !important;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.9; }
+            100% { transform: scale(2.4); opacity: 0; }
+        }
+        .gps-pulse-marker {
+            position: relative;
+            width: 18px;
+            height: 18px;
+            background: #2563eb;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(37, 99, 235, 0.7);
+        }
+        .gps-pulse-marker::after {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 50%;
+            border: 2px solid #3b82f6;
+            animation: pulse-ring 1.8s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 pb-24 md:pb-12 select-none">
+
+    <!-- ENCABEZADO FIJO MODO DEMO -->
+    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-amber-500/30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3.5 sm:space-x-4">
+                <div class="w-20 h-20 rounded-2xl bg-white border-2 border-amber-400/50 flex items-center justify-center text-slate-900 font-extrabold text-4xl shadow-md shrink-0 overflow-hidden p-1.5" id="header-logo-frame">
+                    <span id="header-logo-initial">T</span>
+                </div>
+                <div class="overflow-hidden">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-extrabold text-xl sm:text-2xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-500 text-slate-950">Solo Demo</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="resetDemoDataset()" title="Restaurar datos demo originales" class="px-3 py-2 text-slate-200 hover:text-amber-400 hover:bg-slate-800 rounded-lg transition text-xs font-bold border border-slate-700">
+                    Reiniciar Demo
+                </button>
+            </div>
+        </div>
+
+        <!-- NAVEGACIÓN DESKTOP (4 Pestañas - Sin Admin) -->
+        <nav class="hidden md:block bg-slate-850 border-t border-slate-800">
+            <div class="max-w-6xl mx-auto px-4 flex flex-wrap gap-1.5 py-2">
+                <button onclick="switchTab('captura')" id="desk-tab-captura" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>📋</span><span>1. Captura en Campo</span>
+                </button>
+                <button onclick="switchTab('dashboard')" id="desk-tab-dashboard" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>📊</span><span>2. Dashboard Analítico</span>
+                </button>
+                <button onclick="switchTab('semaforo')" id="desk-tab-semaforo" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>🚦</span><span>3. Semáforo y Planes</span>
+                </button>
+                <button onclick="switchTab('mapa')" id="desk-tab-mapa" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>📍</span><span>4. Clientes y Mapa GPS</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+
+        <!-- PESTAÑA 1: CAPTURA EN CAMPO -->
+        <section id="view-captura" class="tab-view space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900">Auditoría Rápida en Tienda (Demo)</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Evalúa el desempeño de ruta sobre el catálogo de demostración.</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-semibold text-slate-400 block">FECHA / HORA</span>
+                        <span id="live-datetime" class="text-xs sm:text-sm font-bold text-slate-700"></span>
+                    </div>
+                </div>
+
+                <form id="audit-form" onsubmit="handleAuditSubmit(event)" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Ruta y Vendedor *</label>
+                            <select id="audit-route" onchange="updateStoreDatalist()" required class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500"></select>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Tienda / Cliente Demo *</label>
+                                <button type="button" onclick="switchTab('mapa')" class="text-[11px] font-bold text-amber-600 hover:underline">📍 Ver mapa</button>
+                            </div>
+                            <input type="text" id="audit-store" list="clients-datalist" oninput="onStoreInputSelect()" required placeholder="Busca o escribe tienda..." class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                            <datalist id="clients-datalist"></datalist>
+                            <input type="hidden" id="audit-client-id" value="">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Estatus del Cliente *</label>
+                            <div class="grid grid-cols-2 gap-2 h-12">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="clientStatus" value="Activo" checked class="sr-only">
+                                    <div class="h-full flex items-center justify-center rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-700 transition">
+                                        ✅ Activo
+                                    </div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="clientStatus" value="Inactivo - Recuperación" class="sr-only">
+                                    <div class="h-full flex items-center justify-center rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-700 transition text-center px-1 leading-tight">
+                                        🔄 Inactivo / Recup.
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 1 -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-amber-50 border-l-4 border-amber-500 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 1: Portafolio y Variedad</h3>
+                            <span class="text-xs font-extrabold bg-amber-500/20 text-amber-900 px-2.5 py-1 rounded-lg">Peso: 30%</span>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P1.</span> Exhibición de variedad: ¿Tiene al menos 2 presentaciones/sabores extra además del líder?</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p1" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí (Cumple)</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p1" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P2.</span> Empuje de portafolio: ¿El vendedor ofrece otras presentaciones o sabores que trae en el camión?</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p2" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Siempre</div>
+                                </label>
+                                <label class="option-btn option-btn-warning cursor-pointer">
+                                    <input type="radio" name="p2" value="50" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Rara vez</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p2" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Nunca</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 2 -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-slate-100 border-l-4 border-slate-800 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 2: Disciplina de Ruta</h3>
+                            <span class="text-xs font-extrabold bg-slate-800/10 text-slate-800 px-2.5 py-1 rounded-lg">Peso: 25%</span>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P3.</span> Puntualidad: ¿Pasa puntualmente el día asignado cada semana?</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p3" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Siempre</div>
+                                </label>
+                                <label class="option-btn option-btn-warning cursor-pointer">
+                                    <input type="radio" name="p3" value="50" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">A veces</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p3" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Nunca</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P4.</span> Visita en frío: Cuando el cliente no compra, ¿el vendedor de todos modos baja a saludar y revisar inventario?</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p4" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí baja</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p4" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No baja</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 3 -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-amber-50 border-l-4 border-amber-500 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 3: Ejecución en Tienda</h3>
+                            <span class="text-xs font-extrabold bg-amber-500/20 text-amber-900 px-2.5 py-1 rounded-lg">Peso: 30%</span>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P5.</span> Presencia de producto visible y disponible en piso de venta / enfriador</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p5" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p5" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P6.</span> Estado del enfriador: limpio, encendido y sin invasión de competencia</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p6" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Sí</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p6" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">No</div>
+                                </label>
+                                <label class="option-btn cursor-pointer">
+                                    <input type="radio" name="p6" value="NA" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Sin equipo</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P7.</span> Rotación PEPS y acomodo: ¿Acomoda el producto poniendo lo más viejo adelante?</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p7" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Siempre</div>
+                                </label>
+                                <label class="option-btn option-btn-warning cursor-pointer">
+                                    <input type="radio" name="p7" value="50" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">A veces</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p7" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Nunca</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 4 -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-slate-100 border-l-4 border-slate-800 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 4: Servicio y Trato</h3>
+                            <span class="text-xs font-extrabold bg-slate-800/10 text-slate-800 px-2.5 py-1 rounded-lg">Peso: 15%</span>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P8.</span> Material POP y precios visibles al público</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p8" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p8" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P9.</span> Claridad en nota de venta y cobro correcto</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p9" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí (Correcto)</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p9" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Con errores</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <div class="flex justify-between items-center">
+                                <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P10.</span> Trato y amabilidad del vendedor</p>
+                                <span id="star-label" class="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">Selecciona estrellas</span>
+                            </div>
+                            <input type="hidden" id="p10-value" name="p10" required>
+                            <div class="flex justify-around items-center py-2 bg-slate-50 rounded-xl border border-slate-200" id="star-container">
+                                <button type="button" onclick="setStars(1)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(2)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(3)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(4)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(5)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                        <label for="audit-comment" class="block font-bold text-sm text-slate-800">💡 ¿Qué necesita el cliente para vender más producto en su negocio?</label>
+                        <textarea id="audit-comment" rows="3" placeholder="Ej. Requiere afiche de precios, cambio de enfriador, surtido de sabores medianos..." class="w-full p-3 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full h-14 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold text-base sm:text-lg rounded-2xl shadow-lg shadow-amber-500/30 transition transform active:scale-[0.99] flex items-center justify-center space-x-2">
+                        <span>💾</span>
+                        <span>Guardar Auditoría Demo</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 2: DASHBOARD ANALÍTICO -->
+        <section id="view-dashboard" class="tab-view hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2"><span>🔍</span> Filtros Analíticos (Demo)</h2>
+                    <button onclick="resetDashboardFilters()" class="text-xs font-semibold text-amber-600 hover:underline">Limpiar filtros</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Ruta / Vendedor</label>
+                        <select id="filter-route" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todas las Rutas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Estatus de Cliente</label>
+                        <select id="filter-status" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todos los Clientes</option>
+                            <option value="Activo">Solo Activos</option>
+                            <option value="Inactivo - Recuperación">Inactivos (Recuperación)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Desde Fecha</label>
+                        <input type="date" id="filter-date-start" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm bg-slate-50">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Hasta Fecha</label>
+                        <input type="date" id="filter-date-end" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm bg-slate-50">
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Tiendas Auditadas</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-total">0</div>
+                    <div class="text-[11px] font-medium text-slate-500 mt-1" id="kpi-total-sub">0 Activas • 0 Inactivas</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Calificación Prom.</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold mt-1" id="kpi-avg-score">0.0</div>
+                    <div class="text-[11px] font-bold mt-1" id="kpi-score-badge">Sin datos</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Cobertura Variedad</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-variety">0%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">SKUs extra en tienda (P1)</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Efectiv. Visita Frío</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-cold-visit">0%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Bajan sin venta (P4)</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">PEPS y Enfriadores</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-peps-cooler">0%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Ejecución física (P6+P7)</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Ranking de Calificación por Ruta</h3>
+                    <p class="text-xs text-slate-500 mb-4">Promedio ponderado coloreado según nivel de semáforo</p>
+                    <div class="relative h-64 sm:h-72 w-full">
+                        <canvas id="chart-routes"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Radar de Desempeño por Bloque</h3>
+                    <p class="text-xs text-slate-500 mb-4">Comparativa entre filtro actual vs. promedio general</p>
+                    <div class="relative h-64 sm:h-72 w-full">
+                        <canvas id="chart-radar"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2">
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Cuellos de Botella: Cumplimiento por Reactivo (P1 - P10)</h3>
+                    <p class="text-xs text-slate-500 mb-4">Ordenado de menor a mayor cumplimiento</p>
+                    <div class="relative h-80 w-full">
+                        <canvas id="chart-questions"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Brecha: Activos vs. Inactivos</h3>
+                        <p class="text-xs text-slate-500 mb-4">Impacto de la atención en la retención</p>
+                        <div class="relative h-56 w-full">
+                            <canvas id="chart-status-gap"></canvas>
+                        </div>
+                    </div>
+                    <div id="gap-insight" class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-medium"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 3: SEMÁFORO Y PLANES DE ACCIÓN -->
+        <section id="view-semaforo" class="tab-view hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Tablero Ejecutivo de Clasificación de Rutas</h2>
+                        <p class="text-xs text-slate-500">Diagnóstico automático del bloque más débil por vendedor</p>
+                    </div>
+                    <div class="flex items-center space-x-2 text-xs font-bold">
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Verde ≥ 85</span>
+                        <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Amarillo 70-84</span>
+                        <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800">Rojo &lt; 70</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                                <th class="py-3 px-4">Ruta</th>
+                                <th class="py-3 px-4">Vendedor</th>
+                                <th class="py-3 px-4 text-center">Auditorías</th>
+                                <th class="py-3 px-4 text-center">Puntaje</th>
+                                <th class="py-3 px-4">Semáforo</th>
+                                <th class="py-3 px-4">Bloque Más Débil (Foco)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="semaforo-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <div class="mb-3">
+                    <h3 class="text-lg font-bold text-slate-900">🎯 Planes de Acción y Coaching 1 a 1</h3>
+                    <p class="text-xs text-slate-500">Tarjetas de seguimiento semanal para junta con fuerza de ventas.</p>
+                </div>
+                <div id="action-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 4: CLIENTES Y MAPA GPS -->
+        <section id="view-mapa" class="tab-view hidden space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <span>📍</span> Mapa en Campo y Cartera Demo
+                        </h2>
+                        <p class="text-xs text-slate-500">Visualiza tiendas demo geolocalizadas y filtra por proximidad de 200 m.</p>
+                    </div>
+                    <button onclick="locateSupervisorGPS(true)" class="px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-1.5 self-start md:self-auto">
+                        <span>🎯</span> Mi Ubicación GPS
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100 items-center">
+                    <label class="flex items-center justify-between p-2.5 rounded-xl border border-blue-200 bg-blue-50/70 cursor-pointer">
+                        <span class="text-xs font-extrabold text-blue-900 flex items-center gap-1.5">
+                            <span>📡</span> Solo clientes a 200 m
+                        </span>
+                        <input type="checkbox" id="toggle-radius-200" onchange="onToggle200mFilter()" class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500">
+                    </label>
+
+                    <div>
+                        <select id="map-filter-route" onchange="renderClientsAndMap()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todas las Rutas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <select id="map-filter-status" onchange="renderClientsAndMap()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todos (Activos / Inactivos)</option>
+                            <option value="Activo">Solo Activos</option>
+                            <option value="Inactivo - Recuperación">Solo Inactivos</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-700">
+                        <span id="nearby-counter-label">GPS inactivo</span>
+                        <span id="clients-count-label" class="text-[11px] font-bold text-slate-500">0 en mapa</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100">
+                    <select id="client-quick-select" onchange="onQuickClientSelect(this.value)" class="w-full sm:w-64 h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-white">
+                        <option value="">Selecciona un cliente demo...</option>
+                    </select>
+                    <input type="text" id="client-search-input" oninput="renderClientsAndMap()" placeholder="🔎 Buscar tienda demo en el mapa..." class="w-full sm:w-72 h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-slate-50 focus:bg-white">
+                </div>
+            </div>
+
+            <div id="map-wrapper" class="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div id="field-map" class="w-full h-[380px] sm:h-[460px]"></div>
+                <button type="button" onclick="toggleMapFullscreen()" id="btn-map-fullscreen" class="absolute top-3 right-3 z-20 bg-slate-900/90 hover:bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-1.5">
+                    <span id="fullscreen-icon">⛶</span>
+                    <span id="fullscreen-text">Pantalla Completa</span>
+                </button>
+                <div class="absolute bottom-3 left-3 z-20 bg-white/95 px-3 py-2 rounded-xl shadow-md border border-slate-200 flex flex-wrap gap-2.5 text-[11px] font-bold">
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Verde</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Amarillo</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Rojo</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span> Sin Auditar</span>
+                </div>
+            </div>
+
+            <div id="nearby-panel" class="hidden bg-blue-950 text-white rounded-2xl p-4 shadow-md border border-blue-800 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <span>📡</span> Tiendas detectadas en tu radio de 200 metros
+                    </h3>
+                    <span id="nearby-badge-count" class="px-2.5 py-0.5 rounded-full bg-blue-600 text-xs font-extrabold">0 tiendas</span>
+                </div>
+                <div id="nearby-cards-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- NAVEGACIÓN MÓVIL INFERIOR (4 Pestañas - Sin Admin) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-40 px-1 py-1.5 shadow-2xl">
+        <div class="grid grid-cols-4 gap-1">
+            <button onclick="switchTab('captura')" id="mob-tab-captura" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">📋</span>
+                <span class="text-[10px] font-bold tracking-tight">Captura</span>
+            </button>
+            <button onclick="switchTab('dashboard')" id="mob-tab-dashboard" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">📊</span>
+                <span class="text-[10px] font-bold tracking-tight">Panel</span>
+            </button>
+            <button onclick="switchTab('semaforo')" id="mob-tab-semaforo" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">🚦</span>
+                <span class="text-[10px] font-bold tracking-tight">Semáforo</span>
+            </button>
+            <button onclick="switchTab('mapa')" id="mob-tab-mapa" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">📍</span>
+                <span class="text-[10px] font-bold tracking-tight">Mapa</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL DE RESULTADO -->
+    <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div id="modal-icon" class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-inner"></div>
+            <div>
+                <h3 id="modal-title" class="text-xl font-extrabold text-slate-900"></h3>
+                <p id="modal-subtitle" class="text-sm text-slate-500 mt-1"></p>
+            </div>
+            <div id="modal-score-box" class="py-3 px-4 rounded-2xl border font-extrabold text-2xl"></div>
+            <div id="modal-detail" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+            <div id="modal-actions" class="pt-2 flex gap-2 justify-center"></div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed top-20 right-4 z-50 hidden items-center space-x-2 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-sm font-semibold">
+        <span id="toast-icon">✅</span>
+        <span id="toast-msg">Operación exitosa</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ESPEJO SOLO DEMO (SIN PESTAÑA ADMIN NI CONFIGURACIÓN EXTERNA)
+        // =========================================================================
+        const DEMO_STORAGE_KEY = 'autoventa_audit_solo_demo_v1';
+        const MAZATLAN_CENTER = [23.2494, -106.4111];
+
+        const DEMO_CONFIG = Object.freeze({
+            companyName: 'Tonicol',
+            subtitle: 'Auditoría de Servicio - CEDIS Mazatlán',
+            weights: Object.freeze({ b1: 30, b2: 25, b3: 30, b4: 15 }),
+            thresholds: Object.freeze({
+                green: 85,
+                yellow: 70,
+                planGreen: 'Reconocimiento público en junta semanal y asignar meta de expansión de líneas premium.',
+                planYellow: 'Coaching 1 a 1: asignar cuota de colocación de 2 sabores nuevos en clientes activos.',
+                planRed: 'Acompañamiento obligatorio en ruta esta semana y plan correctivo inmediato.'
+            }),
+            routes: Array.from({ length: 6 }, (_, i) => ({
+                id: `demo_r_${i + 1}`,
+                code: `Ruta ${i + 1}`,
+                seller: `Vendedor Demo ${i + 1}`
+            }))
+        });
+
+        function calculateAuditScores(answers, weights = DEMO_CONFIG.weights) {
+            const b1Score = (Number(answers.p1) + Number(answers.p2)) / 2;
+            const b2Score = (Number(answers.p3) + Number(answers.p4)) / 2;
+            const b3Items = [Number(answers.p5)];
+            if (answers.p6 !== 'NA') b3Items.push(Number(answers.p6));
+            b3Items.push(Number(answers.p7));
+            const b3Score = b3Items.reduce((acc, v) => acc + v, 0) / b3Items.length;
+            const starPercent = ((Number(answers.p10) - 1) / 4) * 100;
+            const b4Score = (Number(answers.p8) + Number(answers.p9) + starPercent) / 3;
+
+            const totalScore =
+                (b1Score * (weights.b1 / 100)) +
+                (b2Score * (weights.b2 / 100)) +
+                (b3Score * (weights.b3 / 100)) +
+                (b4Score * (weights.b4 / 100));
+
+            return {
+                b1: Number(b1Score.toFixed(1)),
+                b2: Number(b2Score.toFixed(1)),
+                b3: Number(b3Score.toFixed(1)),
+                b4: Number(b4Score.toFixed(1)),
+                total: Number(totalScore.toFixed(1))
+            };
+        }
+
+        function buildFreshDemoState() {
+            const sampleStores = [
+                { id: 'demo_c_1', name: 'Abarrotes El Faro', owner: 'Don Luis', routeId: 'demo_r_1', phone: '6691102233', address: 'Av. del Mar 410, Centro', status: 'Activo', lat: 23.2445, lng: -106.4220 },
+                { id: 'demo_c_2', name: 'Mini Súper La Marina', owner: 'Sra. Martha', routeId: 'demo_r_2', phone: '6692213344', address: 'Calle Carnaval 118, Centro', status: 'Activo', lat: 23.2015, lng: -106.4235 },
+                { id: 'demo_c_3', name: 'Tienda Doña Lupita', owner: 'Lupita Rojas', routeId: 'demo_r_3', phone: '6693324455', address: 'Av. Ejército Mexicano 890', status: 'Inactivo - Recuperación', lat: 23.2280, lng: -106.4050 },
+                { id: 'demo_c_4', name: 'Miscelánea El Pacífico', owner: 'Carlos Vega', routeId: 'demo_r_4', phone: '6694435566', address: 'Av. Camarón Sábalo 215', status: 'Activo', lat: 23.2494, lng: -106.4111 },
+                { id: 'demo_c_5', name: 'Depósito La Ola', owner: 'Roberto Solís', routeId: 'demo_r_5', phone: '6695546677', address: 'Col. Francisco Villa 502', status: 'Activo', lat: 23.2580, lng: -106.4180 },
+                { id: 'demo_c_6', name: 'Abarrotes San José', owner: 'Ana Beltrán', routeId: 'demo_r_6', phone: '6696657788', address: 'Fracc. Alameda 309', status: 'Inactivo - Recuperación', lat: 23.2390, lng: -106.3980 }
+            ];
+
+            const patterns = [
+                { p1: '100', p2: '100', p3: '100', p4: '100', p5: '100', p6: '100', p7: '100', p8: '100', p9: '100', p10: '5', comment: 'Excelente exhibición y rotación en enfriador.' },
+                { p1: '100', p2: '50', p3: '100', p4: '100', p5: '100', p6: '100', p7: '50', p8: '0', p9: '100', p10: '4', comment: 'Falta colocar cenefa de precios actualizada.' },
+                { p1: '0', p2: '0', p3: '50', p4: '0', p5: '100', p6: '0', p7: '0', p8: '0', p9: '100', p10: '2', comment: 'Cliente inactivo pide visita y limpieza de equipo.' },
+                { p1: '100', p2: '100', p3: '50', p4: '100', p5: '100', p6: 'NA', p7: '100', p8: '100', p9: '100', p10: '5', comment: 'Solicita más sabor mandarina en presentación mediana.' }
+            ];
+
+            const now = new Date();
+            const audits = [];
+            for (let i = 0; i < 12; i++) {
+                const routeObj = DEMO_CONFIG.routes[i % DEMO_CONFIG.routes.length];
+                const st = sampleStores[i % sampleStores.length];
+                const pat = patterns[i % patterns.length];
+                const scores = calculateAuditScores(pat, DEMO_CONFIG.weights);
+                const d = new Date(now.getTime() - i * 86400000);
+
+                audits.push({
+                    id: 'demo_aud_' + i,
+                    timestamp: d.toISOString(),
+                    dateStr: d.toISOString().slice(0, 10),
+                    displayDate: d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' 10:30',
+                    routeId: routeObj.id,
+                    routeCode: routeObj.code,
+                    sellerName: routeObj.seller,
+                    clientId: st.id,
+                    storeName: st.name,
+                    clientStatus: st.status,
+                    answers: pat,
+                    scores,
+                    comment: pat.comment
+                });
+            }
+
+            return {
+                clients: sampleStores.map(s => ({
+                    id: s.id,
+                    storeName: s.name,
+                    ownerName: s.owner,
+                    routeId: s.routeId,
+                    phone: s.phone,
+                    address: s.address,
+                    status: s.status,
+                    lat: s.lat,
+                    lng: s.lng
+                })),
+                audits,
+                coachingTracking: {}
+            };
+        }
+
+        let demoState = loadDemoState();
+        let chartInstances = { routes: null, radar: null, questions: null, gap: null };
+        let fieldMap = null;
+        let markersLayer = null;
+        let supervisorCoords = null;
+        let supervisorMarker = null;
+        let radiusCircle = null;
+        let isMapFullscreen = false;
+
+        function loadDemoState() {
+            try {
+                const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+                if (!raw) {
+                    const fresh = buildFreshDemoState();
+                    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(fresh));
+                    return fresh;
+                }
+                const parsed = JSON.parse(raw);
+                return {
+                    clients: Array.isArray(parsed.clients) ? parsed.clients : buildFreshDemoState().clients,
+                    audits: Array.isArray(parsed.audits) ? parsed.audits : buildFreshDemoState().audits,
+                    coachingTracking: parsed.coachingTracking || {}
+                };
+            } catch (_) {
+                return buildFreshDemoState();
+            }
+        }
+
+        function saveDemoState() {
+            localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(demoState));
+        }
+
+        function resetDemoDataset() {
+            demoState = buildFreshDemoState();
+            saveDemoState();
+            syncRouteSelectors();
+            updateStoreDatalist();
+            renderDashboard();
+            renderSemaforoTab();
+            renderClientsAndMap();
+            showToast('Datos demo restaurados', '🧪');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateClock();
+            setInterval(updateClock, 30000);
+            syncRouteSelectors();
+            switchTab('captura');
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && isMapFullscreen) {
+                    toggleMapFullscreen(false);
+                }
+            });
+        });
+
+        function updateClock() {
+            const now = new Date();
+            const el = document.getElementById('live-datetime');
+            if (el) {
+                el.textContent = now.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) +
+                    ' • ' + now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+            }
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn-desk').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-slate-950');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-800');
+            });
+            const deskBtn = document.getElementById(`desk-tab-${tabName}`);
+            if (deskBtn) {
+                deskBtn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+                deskBtn.classList.add('bg-amber-500', 'text-slate-950');
+            }
+
+            document.querySelectorAll('.tab-btn-mob').forEach(btn => {
+                btn.classList.remove('bg-amber-500/20', 'text-amber-400');
+                btn.classList.add('text-slate-400');
+            });
+            const mobBtn = document.getElementById(`mob-tab-${tabName}`);
+            if (mobBtn) {
+                mobBtn.classList.remove('text-slate-400');
+                mobBtn.classList.add('bg-amber-500/20', 'text-amber-400');
+            }
+
+            if (tabName === 'captura') updateStoreDatalist();
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'semaforo') renderSemaforoTab();
+            if (tabName === 'mapa') {
+                initFieldMap();
+                renderClientsAndMap();
+                setTimeout(() => { if (fieldMap) fieldMap.invalidateSize(); }, 150);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function syncRouteSelectors() {
+            const auditSel = document.getElementById('audit-route');
+            const filterSel = document.getElementById('filter-route');
+            const mapSel = document.getElementById('map-filter-route');
+
+            const prevFilter = filterSel.value;
+            const prevMap = mapSel.value;
+
+            auditSel.innerHTML = '';
+            filterSel.innerHTML = '<option value="ALL">Todas las Rutas</option>';
+            mapSel.innerHTML = '<option value="ALL">Todas las Rutas</option>';
+
+            DEMO_CONFIG.routes.forEach(r => {
+                const label = `${r.code} — ${r.seller}`;
+                [auditSel, filterSel, mapSel].forEach(sel => {
+                    const opt = document.createElement('option');
+                    opt.value = r.id;
+                    opt.textContent = label;
+                    sel.appendChild(opt);
+                });
+            });
+
+            if (prevFilter) filterSel.value = prevFilter;
+            if (prevMap) mapSel.value = prevMap;
+
+            const quickSel = document.getElementById('client-quick-select');
+            quickSel.innerHTML = '<option value="">Selecciona un cliente demo...</option>';
+            demoState.clients.forEach(c => {
+                const rObj = DEMO_CONFIG.routes.find(r => r.id === c.routeId);
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = rObj ? `${c.storeName} (${rObj.code})` : c.storeName;
+                quickSel.appendChild(opt);
+            });
+
+            updateStoreDatalist();
+        }
+
+        function updateStoreDatalist() {
+            const routeId = document.getElementById('audit-route').value;
+            const dl = document.getElementById('clients-datalist');
+            dl.innerHTML = '';
+            const list = demoState.clients.filter(c => !routeId || c.routeId === routeId);
+            (list.length ? list : demoState.clients).forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.storeName;
+                dl.appendChild(opt);
+            });
+        }
+
+        function onStoreInputSelect() {
+            const val = document.getElementById('audit-store').value.trim().toLowerCase();
+            const found = demoState.clients.find(c => c.storeName.toLowerCase() === val);
+            if (found) {
+                document.getElementById('audit-client-id').value = found.id;
+                document.getElementById('audit-route').value = found.routeId;
+                const radio = document.querySelector(`input[name="clientStatus"][value="${found.status}"]`);
+                if (radio) radio.checked = true;
+            }
+        }
+
+        function onQuickClientSelect(clientId) {
+            if (!clientId) return;
+            const client = demoState.clients.find(c => c.id === clientId);
+            if (!client) return;
+            document.getElementById('map-filter-route').value = client.routeId;
+            document.getElementById('audit-route').value = client.routeId;
+            document.getElementById('client-search-input').value = client.storeName;
+            renderClientsAndMap();
+            if (client.lat && client.lng && fieldMap) {
+                fieldMap.setView([client.lat, client.lng], 16);
+            }
+        }
+
+        function setStars(count) {
+            document.getElementById('p10-value').value = count;
+            const labels = { 1: '1 ★ — Deficiente', 2: '2 ★ — Regular', 3: '3 ★ — Aceptable', 4: '4 ★ — Bueno', 5: '5 ★ — Excelente' };
+            document.getElementById('star-label').textContent = labels[count] || '';
+            document.querySelectorAll('#star-container .star-btn').forEach((btn, idx) => {
+                btn.classList.toggle('star-active', idx < count);
+                btn.classList.toggle('text-slate-300', idx >= count);
+            });
+        }
+
+        function getSemaforoInfo(score) {
+            const { green, yellow, planGreen, planYellow, planRed } = DEMO_CONFIG.thresholds;
+            if (score >= green) {
+                return { level: 'VERDE', label: `VERDE (${score} pts)`, badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300', barColor: '#10b981', boxClass: 'bg-emerald-50 border-emerald-300 text-emerald-900', icon: '🟢', planText: planGreen };
+            } else if (score >= yellow) {
+                return { level: 'AMARILLO', label: `AMARILLO (${score} pts)`, badgeClass: 'bg-amber-100 text-amber-800 border border-amber-300', barColor: '#f59e0b', boxClass: 'bg-amber-50 border-amber-300 text-amber-900', icon: '🟡', planText: planYellow };
+            }
+            return { level: 'ROJO', label: `ROJO (${score} pts)`, badgeClass: 'bg-rose-100 text-rose-800 border border-rose-300', barColor: '#e11d48', boxClass: 'bg-rose-50 border-rose-300 text-rose-900', icon: '🔴', planText: planRed };
+        }
+
+        function handleAuditSubmit(event) {
+            event.preventDefault();
+            const p10Val = document.getElementById('p10-value').value;
+            if (!p10Val) {
+                showToast('Selecciona de 1 a 5 estrellas en P10', '⚠️');
+                return;
+            }
+            const routeObj = DEMO_CONFIG.routes.find(r => r.id === document.getElementById('audit-route').value) || DEMO_CONFIG.routes[0];
+            const storeName = document.getElementById('audit-store').value.trim();
+            const clientStatus = document.querySelector('input[name="clientStatus"]:checked').value;
+            const comment = document.getElementById('audit-comment').value.trim();
+
+            const answers = {
+                p1: document.querySelector('input[name="p1"]:checked').value,
+                p2: document.querySelector('input[name="p2"]:checked').value,
+                p3: document.querySelector('input[name="p3"]:checked').value,
+                p4: document.querySelector('input[name="p4"]:checked').value,
+                p5: document.querySelector('input[name="p5"]:checked').value,
+                p6: document.querySelector('input[name="p6"]:checked').value,
+                p7: document.querySelector('input[name="p7"]:checked').value,
+                p8: document.querySelector('input[name="p8"]:checked').value,
+                p9: document.querySelector('input[name="p9"]:checked').value,
+                p10: p10Val
+            };
+
+            const scores = calculateAuditScores(answers, DEMO_CONFIG.weights);
+            const now = new Date();
+            demoState.audits.unshift({
+                id: 'demo_aud_' + Date.now(),
+                timestamp: now.toISOString(),
+                dateStr: now.toISOString().slice(0, 10),
+                displayDate: now.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' + now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+                routeId: routeObj.id,
+                routeCode: routeObj.code,
+                sellerName: routeObj.seller,
+                clientId: document.getElementById('audit-client-id').value || '',
+                storeName,
+                clientStatus,
+                answers,
+                scores,
+                comment
+            });
+            saveDemoState();
+
+            const sem = getSemaforoInfo(scores.total);
+            showResultModal({
+                icon: sem.icon,
+                title: '¡Auditoría Demo Guardada!',
+                subtitle: `${storeName} • ${routeObj.code}`,
+                scoreText: sem.label,
+                scoreBoxClass: sem.boxClass,
+                detailHtml: `Portafolio: <b>${scores.b1}%</b> | Disciplina: <b>${scores.b2}%</b><br>Ejecución: <b>${scores.b3}%</b> | Servicio: <b>${scores.b4}%</b>`
+            });
+
+            const keepRoute = routeObj.id;
+            document.getElementById('audit-form').reset();
+            document.getElementById('audit-route').value = keepRoute;
+            document.getElementById('p10-value').value = '';
+            document.getElementById('star-label').textContent = 'Selecciona estrellas';
+            document.querySelectorAll('#star-container .star-btn').forEach(b => {
+                b.classList.remove('star-active');
+                b.classList.add('text-slate-300');
+            });
+        }
+
+        function resetDashboardFilters() {
+            document.getElementById('filter-route').value = 'ALL';
+            document.getElementById('filter-status').value = 'ALL';
+            document.getElementById('filter-date-start').value = '';
+            document.getElementById('filter-date-end').value = '';
+            renderDashboard();
+        }
+
+        function getFilteredAudits() {
+            const r = document.getElementById('filter-route').value;
+            const s = document.getElementById('filter-status').value;
+            const ds = document.getElementById('filter-date-start').value;
+            const de = document.getElementById('filter-date-end').value;
+            return demoState.audits.filter(a => {
+                if (r !== 'ALL' && a.routeId !== r) return false;
+                if (s !== 'ALL' && a.clientStatus !== s) return false;
+                if (ds && a.dateStr < ds) return false;
+                if (de && a.dateStr > de) return false;
+                return true;
+            });
+        }
+
+        function renderDashboard() {
+            const filtered = getFilteredAudits();
+            const total = filtered.length;
+            const activeCount = filtered.filter(a => a.clientStatus === 'Activo').length;
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-total-sub').textContent = `${activeCount} Activas • ${total - activeCount} Inactivas`;
+
+            const avgScore = total ? (filtered.reduce((sum, a) => sum + a.scores.total, 0) / total) : 0;
+            const avgEl = document.getElementById('kpi-avg-score');
+            const badgeEl = document.getElementById('kpi-score-badge');
+            avgEl.textContent = total ? avgScore.toFixed(1) : '0.0';
+            if (!total) {
+                avgEl.className = 'text-2xl sm:text-3xl font-extrabold mt-1 text-slate-400';
+                badgeEl.textContent = 'Sin datos';
+            } else {
+                const sem = getSemaforoInfo(avgScore);
+                avgEl.className = `text-2xl sm:text-3xl font-extrabold mt-1 ${sem.level === 'VERDE' ? 'text-emerald-600' : sem.level === 'AMARILLO' ? 'text-amber-600' : 'text-rose-600'}`;
+                badgeEl.textContent = `Semáforo ${sem.level}`;
+            }
+
+            document.getElementById('kpi-variety').textContent = `${total ? Math.round(filtered.reduce((s, a) => s + Number(a.answers.p1), 0) / total) : 0}%`;
+            document.getElementById('kpi-cold-visit').textContent = `${total ? Math.round(filtered.reduce((s, a) => s + Number(a.answers.p4), 0) / total) : 0}%`;
+
+            let pepsSum = 0, pepsCnt = 0;
+            filtered.forEach(a => {
+                pepsSum += Number(a.answers.p7); pepsCnt++;
+                if (a.answers.p6 !== 'NA') { pepsSum += Number(a.answers.p6); pepsCnt++; }
+            });
+            document.getElementById('kpi-peps-cooler').textContent = `${pepsCnt ? Math.round(pepsSum / pepsCnt) : 0}%`;
+
+            renderRoutesChart();
+            renderRadarChart(filtered);
+            renderQuestionsChart(filtered);
+            renderStatusGapChart(filtered);
+        }
+
+        function renderRoutesChart() {
+            const ctx = document.getElementById('chart-routes').getContext('2d');
+            const stats = DEMO_CONFIG.routes.map(r => {
+                const list = demoState.audits.filter(a => a.routeId === r.id);
+                const avg = list.length ? Number((list.reduce((s, x) => s + x.scores.total, 0) / list.length).toFixed(1)) : 0;
+                return { label: r.code, avg, color: list.length ? getSemaforoInfo(avg).barColor : '#cbd5e1' };
+            }).sort((a, b) => b.avg - a.avg);
+
+            if (chartInstances.routes) chartInstances.routes.destroy();
+            chartInstances.routes = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: stats.map(x => x.label),
+                    datasets: [{ data: stats.map(x => x.avg), backgroundColor: stats.map(x => x.color), borderRadius: 8 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function renderRadarChart(filtered) {
+            const ctx = document.getElementById('chart-radar').getContext('2d');
+            const calc = list => !list.length ? [0, 0, 0, 0] : [
+                Number((list.reduce((s, a) => s + a.scores.b1, 0) / list.length).toFixed(1)),
+                Number((list.reduce((s, a) => s + a.scores.b2, 0) / list.length).toFixed(1)),
+                Number((list.reduce((s, a) => s + a.scores.b3, 0) / list.length).toFixed(1)),
+                Number((list.reduce((s, a) => s + a.scores.b4, 0) / list.length).toFixed(1))
+            ];
+
+            if (chartInstances.radar) chartInstances.radar.destroy();
+            chartInstances.radar = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Portafolio', 'Disciplina', 'Ejecución', 'Servicio'],
+                    datasets: [
+                        { label: 'Filtro Actual', data: calc(filtered), backgroundColor: 'rgba(245, 158, 11, 0.25)', borderColor: '#d97706', borderWidth: 2 },
+                        { label: 'Promedio Demo', data: calc(demoState.audits), backgroundColor: 'rgba(15, 23, 42, 0.12)', borderColor: '#0f172a', borderWidth: 2, borderDash: [4, 4] }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { r: { beginAtZero: true, max: 100 } } }
+            });
+        }
+
+        function renderQuestionsChart(filtered) {
+            const ctx = document.getElementById('chart-questions').getContext('2d');
+            const defs = [
+                { key: 'p1', name: 'P1. Variedad extra' }, { key: 'p2', name: 'P2. Empuje portafolio' },
+                { key: 'p3', name: 'P3. Puntualidad' }, { key: 'p4', name: 'P4. Visita en frío' },
+                { key: 'p5', name: 'P5. Producto visible' }, { key: 'p6', name: 'P6. Enfriador limpio' },
+                { key: 'p7', name: 'P7. Rotación PEPS' }, { key: 'p8', name: 'P8. Material POP' },
+                { key: 'p9', name: 'P9. Cobro correcto' }, { key: 'p10', name: 'P10. Trato vendedor' }
+            ];
+            const stats = defs.map(q => {
+                let sum = 0, cnt = 0;
+                filtered.forEach(a => {
+                    const v = a.answers[q.key];
+                    if (q.key === 'p6' && v === 'NA') return;
+                    sum += q.key === 'p10' ? ((Number(v) - 1) / 4) * 100 : Number(v);
+                    cnt++;
+                });
+                return { name: q.name, pct: cnt ? Math.round(sum / cnt) : 0 };
+            }).sort((a, b) => a.pct - b.pct);
+
+            if (chartInstances.questions) chartInstances.questions.destroy();
+            chartInstances.questions = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: stats.map(x => x.name),
+                    datasets: [{ data: stats.map(x => x.pct), backgroundColor: stats.map(x => x.pct < 70 ? '#e11d48' : (x.pct < 85 ? '#f59e0b' : '#10b981')), borderRadius: 6 }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function renderStatusGapChart(filtered) {
+            const ctx = document.getElementById('chart-status-gap').getContext('2d');
+            const act = filtered.filter(a => a.clientStatus === 'Activo');
+            const inact = filtered.filter(a => a.clientStatus !== 'Activo');
+            const aAvg = act.length ? Number((act.reduce((s, x) => s + x.scores.total, 0) / act.length).toFixed(1)) : 0;
+            const iAvg = inact.length ? Number((inact.reduce((s, x) => s + x.scores.total, 0) / inact.length).toFixed(1)) : 0;
+
+            if (chartInstances.gap) chartInstances.gap.destroy();
+            chartInstances.gap = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Activos', 'Inactivos'],
+                    datasets: [{ data: [aAvg, iAvg], backgroundColor: ['#059669', '#e11d48'], borderRadius: 10 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+            });
+            document.getElementById('gap-insight').textContent = `Diferencia de ${(aAvg - iAvg).toFixed(1)} pts entre clientes Activos e Inactivos.`;
+        }
+
+        function renderSemaforoTab() {
+            const tbody = document.getElementById('semaforo-table-body');
+            const grid = document.getElementById('action-cards-grid');
+            tbody.innerHTML = '';
+            grid.innerHTML = '';
+            const blockNames = { b1: 'Portafolio y Variedad', b2: 'Disciplina de Ruta', b3: 'Ejecución en Tienda', b4: 'Servicio y Trato' };
+
+            DEMO_CONFIG.routes.forEach(route => {
+                const list = demoState.audits.filter(a => a.routeId === route.id);
+                const cnt = list.length;
+                const avg = cnt ? Number((list.reduce((s, x) => s + x.scores.total, 0) / cnt).toFixed(1)) : 0;
+                const bAvgs = {
+                    b1: cnt ? list.reduce((s, x) => s + x.scores.b1, 0) / cnt : 0,
+                    b2: cnt ? list.reduce((s, x) => s + x.scores.b2, 0) / cnt : 0,
+                    b3: cnt ? list.reduce((s, x) => s + x.scores.b3, 0) / cnt : 0,
+                    b4: cnt ? list.reduce((s, x) => s + x.scores.b4, 0) / cnt : 0
+                };
+                const weakKey = Object.keys(bAvgs).reduce((m, k) => bAvgs[k] < bAvgs[m] ? k : m, 'b1');
+                const sem = cnt ? getSemaforoInfo(avg) : { level: 'SIN DATOS', label: 'Sin datos', badgeClass: 'bg-slate-100 text-slate-600', icon: '⚪', planText: 'Sin auditorías.' };
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3 px-4 font-bold">${escapeHtml(route.code)}</td>
+                        <td class="py-3 px-4">${escapeHtml(route.seller)}</td>
+                        <td class="py-3 px-4 text-center">${cnt}</td>
+                        <td class="py-3 px-4 text-center font-extrabold">${cnt ? avg.toFixed(1) : '--'}</td>
+                        <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${sem.badgeClass}">${sem.icon} ${sem.label}</span></td>
+                        <td class="py-3 px-4 text-xs font-semibold">${cnt ? `${blockNames[weakKey]} (${Math.round(bAvgs[weakKey])}%)` : '—'}</td>
+                    </tr>
+                `;
+
+                const trk = demoState.coachingTracking[route.id] || { done: false, notes: '' };
+                grid.innerHTML += `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <span class="text-xs font-bold text-slate-400">${escapeHtml(route.code)}</span>
+                                <h4 class="font-extrabold text-slate-900">${escapeHtml(route.seller)}</h4>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${sem.badgeClass}">${sem.icon} ${sem.level}</span>
+                        </div>
+                        <p class="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200">${escapeHtml(sem.planText)}</p>
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                            <input type="checkbox" ${trk.done ? 'checked' : ''} onchange="updateTrack('${route.id}','done',this.checked)" class="w-4 h-4">
+                            <span>Coaching ejecutado</span>
+                        </label>
+                        <input type="text" value="${escapeHtml(trk.notes || '')}" oninput="updateTrack('${route.id}','notes',this.value)" placeholder="Notas de seguimiento..." class="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs">
+                    </div>
+                `;
+            });
+        }
+
+        function updateTrack(routeId, field, value) {
+            if (!demoState.coachingTracking[routeId]) demoState.coachingTracking[routeId] = { done: false, notes: '' };
+            demoState.coachingTracking[routeId][field] = value;
+            saveDemoState();
+        }
+
+        function initFieldMap() {
+            if (fieldMap || typeof L === 'undefined') return;
+            fieldMap = L.map('field-map').setView(MAZATLAN_CENTER, 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(fieldMap);
+            markersLayer = L.layerGroup().addTo(fieldMap);
+        }
+
+        function getDistanceMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371000, toRad = d => (d * Math.PI) / 180;
+            const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function locateSupervisorGPS(centerMap = true) {
+            if (!navigator.geolocation) return showToast('GPS no disponible', '⚠️');
+            navigator.geolocation.getCurrentPosition(pos => {
+                supervisorCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                initFieldMap();
+                if (supervisorMarker) fieldMap.removeLayer(supervisorMarker);
+                if (radiusCircle) fieldMap.removeLayer(radiusCircle);
+                supervisorMarker = L.marker([supervisorCoords.lat, supervisorCoords.lng], {
+                    icon: L.divIcon({ className: '', html: '<div class="gps-pulse-marker"></div>', iconSize: [18, 18], iconAnchor: [9, 9] })
+                }).addTo(fieldMap);
+                radiusCircle = L.circle([supervisorCoords.lat, supervisorCoords.lng], { radius: 200, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 0.14 }).addTo(fieldMap);
+                if (centerMap) fieldMap.setView([supervisorCoords.lat, supervisorCoords.lng], 16);
+                renderClientsAndMap();
+            }, () => showToast('Permiso de GPS denegado', '⚠️'), { enableHighAccuracy: true });
+        }
+
+        function onToggle200mFilter() {
+            if (document.getElementById('toggle-radius-200').checked && !supervisorCoords) locateSupervisorGPS(true);
+            else renderClientsAndMap();
+        }
+
+        function renderClientsAndMap() {
+            initFieldMap();
+            const q = (document.getElementById('client-search-input')?.value || '').trim().toLowerCase();
+            const rFilter = document.getElementById('map-filter-route')?.value || 'ALL';
+            const sFilter = document.getElementById('map-filter-status')?.value || 'ALL';
+            const only200 = document.getElementById('toggle-radius-200')?.checked || false;
+
+            const enriched = demoState.clients.map(c => {
+                const dist = supervisorCoords && c.lat && c.lng ? getDistanceMeters(supervisorCoords.lat, supervisorCoords.lng, c.lat, c.lng) : null;
+                const lastAud = demoState.audits.find(a => a.clientId === c.id || a.storeName.toLowerCase() === c.storeName.toLowerCase());
+                const sem = lastAud ? getSemaforoInfo(lastAud.scores.total) : null;
+                return { ...c, dist, color: sem ? sem.barColor : '#64748b', badge: sem ? `${sem.icon} ${lastAud.scores.total} pts` : 'Sin Auditar' };
+            });
+
+            const near = enriched.filter(c => c.dist !== null && c.dist <= 200).sort((a, b) => a.dist - b.dist);
+            const panel = document.getElementById('nearby-panel');
+            const listEl = document.getElementById('nearby-cards-list');
+            if (supervisorCoords) {
+                document.getElementById('nearby-counter-label').textContent = `GPS activo • ${near.length} a ≤ 200 m`;
+                panel.classList.remove('hidden');
+                document.getElementById('nearby-badge-count').textContent = `${near.length} tiendas`;
+                listEl.innerHTML = near.length ? '' : '<p class="text-xs text-blue-200 col-span-full">Sin tiendas demo a 200 m.</p>';
+                near.forEach(c => {
+                    listEl.innerHTML += `<div class="bg-blue-900/70 border border-blue-700 rounded-xl p-3 flex justify-between items-center gap-2"><div><div class="font-bold text-xs sm:text-sm">${escapeHtml(c.storeName)}</div><div class="text-[11px] text-blue-200">${c.dist} m • ${c.badge}</div></div><button onclick="auditClientDirectly('${c.id}')" class="px-2.5 py-1.5 bg-amber-400 text-slate-950 font-extrabold text-[11px] rounded-lg">Auditar</button></div>`;
+                });
+            } else {
+                document.getElementById('nearby-counter-label').textContent = 'GPS inactivo';
+                panel.classList.add('hidden');
+            }
+
+            const filtered = enriched.filter(c => {
+                if (rFilter !== 'ALL' && c.routeId !== rFilter) return false;
+                if (sFilter !== 'ALL' && c.status !== sFilter) return false;
+                if (only200 && (c.dist === null || c.dist > 200)) return false;
+                if (q && !`${c.storeName} ${c.address || ''}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            if (markersLayer) {
+                markersLayer.clearLayers();
+                const pts = [];
+                filtered.forEach(c => {
+                    if (!c.lat || !c.lng) return;
+                    pts.push([c.lat, c.lng]);
+                    const icon = L.divIcon({ className: '', html: `<div style="background:${c.color};width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`, iconSize: [22, 22], iconAnchor: [11, 11] });
+                    L.marker([c.lat, c.lng], { icon })
+                        .bindPopup(`<div class="text-xs space-y-1"><div class="font-extrabold text-sm">${escapeHtml(c.storeName)}</div><div>${escapeHtml(c.address || '')}</div><div><b>Última:</b> ${c.badge}</div><button onclick="auditClientDirectly('${c.id}')" class="mt-1 w-full py-1.5 bg-amber-500 text-slate-950 font-bold rounded-lg text-[11px]">Auditar ahora</button></div>`)
+                        .addTo(markersLayer);
+                });
+                if (pts.length && !supervisorCoords) {
+                    if (pts.length === 1) fieldMap.setView(pts[0], 16);
+                    else fieldMap.fitBounds(pts, { padding: [35, 35], maxZoom: 16 });
+                }
+            }
+            document.getElementById('clients-count-label').textContent = `${filtered.length} en mapa`;
+        }
+
+        function auditClientDirectly(clientId) {
+            const client = demoState.clients.find(c => c.id === clientId);
+            if (!client) return;
+            if (isMapFullscreen) toggleMapFullscreen(false);
+            switchTab('captura');
+            document.getElementById('audit-route').value = client.routeId;
+            document.getElementById('audit-store').value = client.storeName;
+            document.getElementById('audit-client-id').value = client.id;
+            const radio = document.querySelector(`input[name="clientStatus"][value="${client.status}"]`);
+            if (radio) radio.checked = true;
+        }
+
+        function toggleMapFullscreen(forceState = null) {
+            const wrapper = document.getElementById('map-wrapper');
+            const mapEl = document.getElementById('field-map');
+            isMapFullscreen = forceState !== null ? forceState : !isMapFullscreen;
+            wrapper.classList.toggle('map-fullscreen', isMapFullscreen);
+            mapEl.style.height = isMapFullscreen ? '100%' : '';
+            document.getElementById('fullscreen-icon').textContent = isMapFullscreen ? '🗗' : '⛶';
+            document.getElementById('fullscreen-text').textContent = isMapFullscreen ? 'Salir (ESC)' : 'Pantalla Completa';
+            setTimeout(() => { if (fieldMap) fieldMap.invalidateSize(); }, 150);
+        }
+
+        function showResultModal({ icon, title, subtitle, scoreText, scoreBoxClass, detailHtml }) {
+            document.getElementById('modal-icon').textContent = icon;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-subtitle').textContent = subtitle;
+            const box = document.getElementById('modal-score-box');
+            box.textContent = scoreText;
+            box.className = `py-3 px-4 rounded-2xl border font-extrabold text-2xl ${scoreBoxClass}`;
+            document.getElementById('modal-detail').innerHTML = detailHtml;
+            document.getElementById('modal-actions').innerHTML = `<button type="button" onclick="closeResultModal()" class="w-full py-3 bg-slate-900 text-white font-bold rounded-xl text-sm">Continuar</button>`;
+            const m = document.getElementById('custom-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeResultModal() {
+            const m = document.getElementById('custom-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        let toastTimer = null;
+        function showToast(msg, icon = '✅') {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-icon').textContent = icon;
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.remove('hidden');
+            t.classList.add('flex');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.classList.add('hidden'); t.classList.remove('flex'); }, 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
