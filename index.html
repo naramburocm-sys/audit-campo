@@ -46,6 +46,22 @@
         body {
             -webkit-tap-highlight-color: transparent;
             background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+        /* Evitar zoom automático al enfocar campos en iOS/Android y mejorar área táctil */
+        input[type="text"],
+        input[type="number"],
+        input[type="tel"],
+        input[type="url"],
+        input[type="date"],
+        select,
+        textarea {
+            font-size: 16px !important;
+        }
+        button,
+        label.option-btn,
+        a {
+            touch-action: manipulation;
         }
         /* Ocultar scrollbar en navegación horizontal */
         .no-scrollbar::-webkit-scrollbar {
@@ -84,14 +100,21 @@
         /* Estilos de Mapa y Pantalla Completa */
         #field-map {
             z-index: 10;
+            height: 62vh;
+            min-height: 340px;
+            max-height: 520px;
         }
         .map-fullscreen {
             position: fixed !important;
             inset: 0 !important;
             width: 100vw !important;
-            height: 100vh !important;
+            height: 100dvh !important;
             z-index: 9999 !important;
             border-radius: 0 !important;
+        }
+        .map-fullscreen #field-map {
+            height: 100dvh !important;
+            max-height: none !important;
         }
         @keyframes pulse-ring {
             0% { transform: scale(0.8); opacity: 0.9; }
@@ -120,23 +143,23 @@
 
     <!-- ENCABEZADO DINÁMICO DE LA APP -->
     <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-amber-500/30">
-        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center space-x-3.5 sm:space-x-4">
-                <!-- Frame del Logo al 200% (80px x 80px) con fondo blanco -->
-                <div onclick="switchTab('admin')" title="Cambiar logotipo en Admin" class="w-20 h-20 rounded-2xl bg-white border-2 border-amber-400/50 flex items-center justify-center text-slate-900 font-extrabold text-4xl shadow-md shrink-0 overflow-hidden cursor-pointer p-1.5" id="header-logo-frame">
+        <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-2.5 sm:space-x-4 min-w-0">
+                <!-- Frame del Logo con fondo blanco y escalado responsivo en móvil/escritorio -->
+                <div onclick="switchTab('admin')" title="Cambiar logotipo en Admin" class="w-12 h-12 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl bg-white border-2 border-amber-400/50 flex items-center justify-center text-slate-900 font-extrabold text-2xl sm:text-4xl shadow-md shrink-0 overflow-hidden cursor-pointer p-1 sm:p-1.5" id="header-logo-frame">
                     <img id="header-logo-img" src="" alt="Logo" class="hidden w-full h-full object-contain">
                     <span id="header-logo-initial">T</span>
                 </div>
                 <div class="overflow-hidden">
-                    <h1 class="font-extrabold text-xl sm:text-2xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
-                    <p class="text-xs sm:text-sm text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
+                    <h1 class="font-extrabold text-base sm:text-2xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
+                    <p class="text-[11px] sm:text-sm text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
                 </div>
             </div>
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center space-x-2 shrink-0">
                 <span id="offline-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span> LocalStorage Activo
                 </span>
-                <button onclick="loadDemoDataPrompt()" title="Cargar datos de prueba" class="p-2 text-slate-300 hover:text-amber-400 hover:bg-slate-800 rounded-lg transition text-xs font-semibold border border-slate-700">
+                <button onclick="loadDemoDataPrompt()" title="Cargar datos de prueba" class="px-2.5 sm:px-3 py-2 min-h-[40px] text-slate-300 hover:text-amber-400 hover:bg-slate-800 rounded-xl transition text-xs font-semibold border border-slate-700">
                     Demo
                 </button>
             </div>
@@ -410,11 +433,11 @@
                             </div>
                             <input type="hidden" id="p10-value" name="p10" required>
                             <div class="flex justify-around items-center py-2 bg-slate-50 rounded-xl border border-slate-200" id="star-container">
-                                <button type="button" onclick="setStars(1)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(2)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(3)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(4)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(5)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(1)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(2)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(3)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(4)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(5)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
                             </div>
                         </div>
                     </div>
@@ -691,16 +714,16 @@
 
             <!-- CONTENEDOR DEL MAPA INTERACTIVO LEAFLET -->
             <div id="map-wrapper" class="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div id="field-map" class="w-full h-[380px] sm:h-[460px]"></div>
+                <div id="field-map" class="w-full"></div>
 
                 <!-- Botón Pantalla Completa flotante -->
-                <button type="button" onclick="toggleMapFullscreen()" id="btn-map-fullscreen" class="absolute top-3 right-3 z-20 bg-slate-900/90 hover:bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-1.5 backdrop-blur-sm">
+                <button type="button" onclick="toggleMapFullscreen()" id="btn-map-fullscreen" class="absolute top-3 right-3 z-20 bg-slate-900/90 hover:bg-slate-900 text-white px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-1.5 backdrop-blur-sm">
                     <span id="fullscreen-icon">⛶</span>
                     <span id="fullscreen-text">Pantalla Completa</span>
                 </button>
 
                 <!-- Leyenda flotante de colores de pines -->
-                <div class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-sm px-3 py-2 rounded-xl shadow-md border border-slate-200 flex flex-wrap gap-2.5 text-[11px] font-bold">
+                <div class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-sm px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex flex-wrap gap-2 text-[10px] sm:text-[11px] font-bold max-w-[85%]">
                     <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Verde</span>
                     <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Amarillo</span>
                     <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Rojo</span>
@@ -938,25 +961,25 @@
     </main>
 
     <!-- NAVEGACIÓN MÓVIL INFERIOR (5 Pestañas Táctiles) -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-40 px-1 py-1.5 shadow-2xl">
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-40 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-2xl">
         <div class="grid grid-cols-5 gap-0.5">
-            <button onclick="switchTab('captura')" id="mob-tab-captura" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('captura')" id="mob-tab-captura" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">📋</span>
                 <span class="text-[10px] font-bold tracking-tight">Captura</span>
             </button>
-            <button onclick="switchTab('dashboard')" id="mob-tab-dashboard" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('dashboard')" id="mob-tab-dashboard" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">📊</span>
                 <span class="text-[10px] font-bold tracking-tight">Panel</span>
             </button>
-            <button onclick="switchTab('semaforo')" id="mob-tab-semaforo" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('semaforo')" id="mob-tab-semaforo" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">🚦</span>
                 <span class="text-[10px] font-bold tracking-tight">Semáforo</span>
             </button>
-            <button onclick="switchTab('mapa')" id="mob-tab-mapa" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('mapa')" id="mob-tab-mapa" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">📍</span>
                 <span class="text-[10px] font-bold tracking-tight">Mapa</span>
             </button>
-            <button onclick="switchTab('admin')" id="mob-tab-admin" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('admin')" id="mob-tab-admin" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">⚙️</span>
                 <span class="text-[10px] font-bold tracking-tight">Admin</span>
             </button>
@@ -1395,38 +1418,52 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        function syncUIWithState() {
-            // Encabezado
-            document.getElementById('header-company-name').textContent = appState.branding.companyName;
-            document.getElementById('header-company-subtitle').textContent = appState.branding.subtitle;
-            const initial = (appState.branding.companyName || 'T').trim().charAt(0).toUpperCase();
-            const headerInitEl = document.getElementById('header-logo-initial');
-            const headerImgEl = document.getElementById('header-logo-img');
-
-            headerInitEl.textContent = initial;
-            if (appState.branding.logoData) {
-                headerImgEl.src = appState.branding.logoData;
-                headerImgEl.classList.remove('hidden');
-                headerInitEl.classList.add('hidden');
-            } else {
-                headerImgEl.src = '';
-                headerImgEl.classList.add('hidden');
-                headerInitEl.classList.remove('hidden');
+        window.addEventListener('resize', () => {
+            if (fieldMap) {
+                setTimeout(() => fieldMap.invalidateSize(), 150);
             }
-            document.title = `${appState.branding.companyName} | Auditoría y Mapa en Campo`;
+        });
 
-            // Pesos en Captura
+        window.addEventListener('orientationchange', () => {
+            if (fieldMap) {
+                setTimeout(() => fieldMap.invalidateSize(), 250);
+            }
+        });
+
+        function syncUIWithState() {
+            const b = appState.branding;
+            const companyName = b.companyName || 'Tonicol';
+            const subtitle = b.subtitle || 'Auditoría de Servicio - CEDIS Mazatlán';
+
+            document.getElementById('header-company-name').textContent = companyName;
+            document.getElementById('header-company-subtitle').textContent = subtitle;
+            document.title = `${companyName} — Auditoría en Campo`;
+
+            const logoImg = document.getElementById('header-logo-img');
+            const logoInit = document.getElementById('header-logo-initial');
+            logoInit.textContent = companyName.trim().charAt(0).toUpperCase() || 'T';
+
+            if (b.logoData) {
+                logoImg.src = b.logoData;
+                logoImg.classList.remove('hidden');
+                logoInit.classList.add('hidden');
+            } else {
+                logoImg.src = '';
+                logoImg.classList.add('hidden');
+                logoInit.classList.remove('hidden');
+            }
+
             document.getElementById('label-weight-b1').textContent = `Peso: ${appState.weights.b1}%`;
             document.getElementById('label-weight-b2').textContent = `Peso: ${appState.weights.b2}%`;
             document.getElementById('label-weight-b3').textContent = `Peso: ${appState.weights.b3}%`;
             document.getElementById('label-weight-b4').textContent = `Peso: ${appState.weights.b4}%`;
 
-            // Selectores de Rutas (Captura, Dashboard, Mapa y Modal Cliente)
             const auditRouteSelect = document.getElementById('audit-route');
             const filterRouteSelect = document.getElementById('filter-route');
             const mapRouteSelect = document.getElementById('map-filter-route');
             const clientFormRouteSelect = document.getElementById('client-form-route');
 
+            const currentAuditVal = auditRouteSelect.value;
             const currentFilterVal = filterRouteSelect.value;
             const currentMapRouteVal = mapRouteSelect ? mapRouteSelect.value : 'ALL';
 
@@ -1435,21 +1472,42 @@
             if (mapRouteSelect) mapRouteSelect.innerHTML = '<option value="ALL">Todas las Rutas</option>';
             if (clientFormRouteSelect) clientFormRouteSelect.innerHTML = '';
 
+            const seenRouteKeys = new Set();
+
             appState.routes.forEach(r => {
                 const label = `${r.code} — ${r.seller}`;
-                [auditRouteSelect, filterRouteSelect, mapRouteSelect, clientFormRouteSelect].forEach(sel => {
-                    if (!sel) return;
-                    const exists = Array.from(sel.options).some(
-                        opt => opt.value === r.id || opt.textContent.trim().toLowerCase() === label.trim().toLowerCase()
-                    );
-                    if (exists) return;
-                    const opt = document.createElement('option');
-                    opt.value = r.id;
-                    opt.textContent = label;
-                    sel.appendChild(opt);
-                });
+                const dedupKey = `${r.code.trim().toLowerCase()}|${r.seller.trim().toLowerCase()}`;
+                if (seenRouteKeys.has(dedupKey)) return;
+                seenRouteKeys.add(dedupKey);
+
+                const opt1 = document.createElement('option');
+                opt1.value = r.id;
+                opt1.textContent = label;
+                auditRouteSelect.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = r.id;
+                opt2.textContent = label;
+                filterRouteSelect.appendChild(opt2);
+
+                if (mapRouteSelect) {
+                    const opt3 = document.createElement('option');
+                    opt3.value = r.id;
+                    opt3.textContent = label;
+                    mapRouteSelect.appendChild(opt3);
+                }
+
+                if (clientFormRouteSelect) {
+                    const opt4 = document.createElement('option');
+                    opt4.value = r.id;
+                    opt4.textContent = label;
+                    clientFormRouteSelect.appendChild(opt4);
+                }
             });
 
+            if (currentAuditVal && Array.from(auditRouteSelect.options).some(o => o.value === currentAuditVal)) {
+                auditRouteSelect.value = currentAuditVal;
+            }
             if (currentFilterVal) filterRouteSelect.value = currentFilterVal;
             if (mapRouteSelect && currentMapRouteVal) mapRouteSelect.value = currentMapRouteVal;
 
