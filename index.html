@@ -662,7 +662,24 @@
 
                     <div class="flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-700">
                         <span id="nearby-counter-label">GPS inactivo</span>
-                        <span id="offline-ready-badge" class="hidden text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full text-[10px]">Offline Listo</span>
+                        <div class="flex items-center gap-2">
+                            <span id="clients-count-label" class="text-[11px] font-bold text-slate-500">0 en mapa</span>
+                            <span id="offline-ready-badge" class="hidden text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full text-[10px]">Offline Listo</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BUSCADOR Y CARGA/EXPORTACIÓN DE BASE DE CLIENTES -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+                    <input type="text" id="client-search-input" oninput="renderClientsAndMap()" placeholder="🔎 Buscar tienda para enfocar en el mapa..." class="w-full sm:w-80 h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-slate-50 focus:bg-white">
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportClientsCSV()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+                            📊 Exportar CSV
+                        </button>
+                        <label class="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600/30 text-xs font-bold rounded-xl cursor-pointer transition shadow-sm flex items-center gap-1.5">
+                            <span>⬆️</span> Cargar / Actualizar Excel o CSV
+                            <input type="file" accept=".xlsx,.xls,.csv" onchange="importClientsSpreadsheet(event)" class="hidden">
+                        </label>
                     </div>
                 </div>
             </div>
@@ -696,36 +713,6 @@
                 </div>
                 <div id="nearby-cards-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     <!-- Tarjetas de proximidad -->
-                </div>
-            </div>
-
-            <!-- DIRECTORIO / CRUD DE CLIENTES -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Directorio de Clientes en Ruta</h3>
-                        <p class="text-xs text-slate-500">Gestiona coordenadas, contactos y lanza auditorías directas.</p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button onclick="exportClientsCSV()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
-                            📊 Exportar Clientes CSV
-                        </button>
-                        <label class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600/30 text-xs font-bold rounded-xl cursor-pointer transition shadow-sm flex items-center gap-1.5">
-                            <span>⬆️</span> Cargar / Actualizar Excel o CSV
-                            <input type="file" accept=".xlsx,.xls,.csv" onchange="importClientsSpreadsheet(event)" class="hidden">
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Buscador de Clientes -->
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <input type="text" id="client-search-input" oninput="renderClientsAndMap()" placeholder="🔎 Buscar por tienda, encargado, teléfono o dirección..." class="w-full sm:w-96 h-10 px-3.5 rounded-xl border border-slate-300 text-sm">
-                    <span class="text-xs font-semibold text-slate-500" id="clients-count-label">0 clientes en cartera</span>
-                </div>
-
-                <!-- Grid de Tarjetas de Clientes (Mobile-First) -->
-                <div id="clients-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    <!-- Generado dinámicamente -->
                 </div>
             </div>
         </section>
@@ -1162,7 +1149,13 @@
 
                     // Recorrer todas las hojas del libro Excel (por si vienen separadas por ruta)
                     workbook.SheetNames.forEach(sheetName => {
-                        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+                        const sheet = workbook.Sheets[sheetName];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+                        // Matriz cruda por posición de columna (Columna I = índice 8, Columna J = índice 9)
+                        const rawMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+                        const headerRow = rawMatrix[0] || [];
+                        const colIIsLat = !/lon|lng|long|x/i.test(String(headerRow[8] || ''));
+
                         if (!rows.length) return;
 
                         rows.forEach((row, idx) => {
@@ -1178,9 +1171,20 @@
                             const statusRaw = findField(row, ['estatus', 'estado', 'status', 'situacion']);
                             const sellerRaw = findField(row, ['vendedor', 'preventa', 'chofer', 'agente']);
 
-                            // Coordenadas (soporta columnas separadas o columna combinada "lat, lng")
-                            let latStr = findField(row, ['latitud', 'lat', 'y']);
-                            let lngStr = findField(row, ['longitud', 'lng', 'lon', 'long', 'x']);
+                            // Leer explícitamente columnas I (índice 8) y J (índice 9) de la fila correspondiente (idx + 1)
+                            const matrixRow = rawMatrix[idx + 1] || [];
+                            const rawColI = matrixRow[8] !== undefined ? String(matrixRow[8]).trim() : '';
+                            const rawColJ = matrixRow[9] !== undefined ? String(matrixRow[9]).trim() : '';
+
+                            let latStr = rawColI || findField(row, ['latitud', 'lat', 'y']);
+                            let lngStr = rawColJ || findField(row, ['longitud', 'lng', 'lon', 'long', 'x']);
+
+                            // Si el encabezado de I o J indica longitud/latitud invertida, intercambiar
+                            if (!colIIsLat && rawColI && rawColJ) {
+                                latStr = rawColJ;
+                                lngStr = rawColI;
+                            }
+
                             const coordCombined = findField(row, ['coordenada', 'gps', 'ubicacion_gps']);
 
                             if ((!latStr || !lngStr) && coordCombined && coordCombined.includes(',')) {
@@ -1396,6 +1400,10 @@
                 const label = `${r.code} — ${r.seller}`;
                 [auditRouteSelect, filterRouteSelect, mapRouteSelect, clientFormRouteSelect].forEach(sel => {
                     if (!sel) return;
+                    const exists = Array.from(sel.options).some(
+                        opt => opt.value === r.id || opt.textContent.trim().toLowerCase() === label.trim().toLowerCase()
+                    );
+                    if (exists) return;
                     const opt = document.createElement('option');
                     opt.value = r.id;
                     opt.textContent = label;
@@ -1405,88 +1413,93 @@
 
             if (currentFilterVal) filterRouteSelect.value = currentFilterVal;
             if (mapRouteSelect && currentMapRouteVal) mapRouteSelect.value = currentMapRouteVal;
+
             updateStoreDatalist();
         }
 
-        // =========================================================================
-        // PESTAÑA 1: CAPTURA EN CAMPO, AUTOCOMPLETADO Y MOTOR DE CÁLCULO
-        // =========================================================================
         function updateStoreDatalist() {
             const routeId = document.getElementById('audit-route').value;
             const datalist = document.getElementById('clients-datalist');
             if (!datalist) return;
             datalist.innerHTML = '';
 
-            // Mostrar primero clientes de la ruta seleccionada y luego el resto
-            const sortedClients = [...appState.clients].sort((a, b) => {
-                if (a.routeId === routeId && b.routeId !== routeId) return -1;
-                if (a.routeId !== routeId && b.routeId === routeId) return 1;
-                return a.storeName.localeCompare(b.storeName);
-            });
+            const matchingClients = appState.clients.filter(c => !routeId || c.routeId === routeId);
+            const pool = matchingClients.length ? matchingClients : appState.clients;
 
-            sortedClients.forEach(c => {
+            pool.forEach(c => {
                 const opt = document.createElement('option');
                 opt.value = c.storeName;
-                const rObj = appState.routes.find(r => r.id === c.routeId);
-                opt.label = `${rObj ? rObj.code : ''} • ${c.status}`;
                 datalist.appendChild(opt);
             });
         }
 
         function onStoreInputSelect() {
-            const val = document.getElementById('audit-store').value.trim().toLowerCase();
-            const matched = appState.clients.find(c => c.storeName.toLowerCase() === val);
-            if (matched) {
-                document.getElementById('audit-client-id').value = matched.id;
-                document.getElementById('audit-route').value = matched.routeId;
-                const statusRadio = document.querySelector(`input[name="clientStatus"][value="${matched.status}"]`);
-                if (statusRadio) statusRadio.checked = true;
+            const storeVal = document.getElementById('audit-store').value.trim().toLowerCase();
+            const found = appState.clients.find(c => c.storeName.toLowerCase() === storeVal);
+            const hiddenId = document.getElementById('audit-client-id');
+            if (found) {
+                hiddenId.value = found.id;
+                const routeSelect = document.getElementById('audit-route');
+                if (found.routeId && Array.from(routeSelect.options).some(o => o.value === found.routeId)) {
+                    routeSelect.value = found.routeId;
+                }
+                const radio = document.querySelector(`input[name="clientStatus"][value="${found.status}"]`);
+                if (radio) radio.checked = true;
             } else {
-                document.getElementById('audit-client-id').value = '';
+                hiddenId.value = '';
             }
         }
 
+        // =========================================================================
+        // PESTAÑA 1: CAPTURA Y MOTOR DE CÁLCULO PONDERADO
+        // =========================================================================
         function setStars(count) {
             document.getElementById('p10-value').value = count;
-            const labels = ['', '1 ★ - Muy malo', '2 ★ - Deficiente', '3 ★ - Regular', '4 ★ - Bueno', '5 ★ - Excelente'];
-            document.getElementById('star-label').textContent = labels[count];
-            const buttons = document.querySelectorAll('#star-container .star-btn');
-            buttons.forEach((btn, idx) => {
+            const labels = {
+                1: '1 ★ — Deficiente',
+                2: '2 ★ — Regular',
+                3: '3 ★ — Aceptable',
+                4: '4 ★ — Bueno',
+                5: '5 ★ — Excelente'
+            };
+            document.getElementById('star-label').textContent = labels[count] || '';
+            const btns = document.querySelectorAll('#star-container .star-btn');
+            btns.forEach((btn, idx) => {
                 if (idx < count) {
                     btn.classList.remove('text-slate-300');
                     btn.classList.add('star-active');
                 } else {
-                    btn.classList.add('text-slate-300');
                     btn.classList.remove('star-active');
+                    btn.classList.add('text-slate-300');
                 }
             });
         }
 
-        function calculateAuditScores(answers, weights = appState.weights) {
-            // Bloque 1: P1, P2 (0 a 100)
+        function calculateAuditScores(answers, weights) {
+            // Bloque 1: Portafolio (P1, P2)
             const b1Score = (Number(answers.p1) + Number(answers.p2)) / 2;
 
-            // Bloque 2: P3, P4 (0 a 100)
+            // Bloque 2: Disciplina (P3, P4)
             const b2Score = (Number(answers.p3) + Number(answers.p4)) / 2;
 
-            // Bloque 3: P5, P6 (puede ser 'NA'), P7
-            let b3Items = [Number(answers.p5), Number(answers.p7)];
+            // Bloque 3: Ejecución (P5, P6 [opcional NA], P7)
+            const b3Items = [Number(answers.p5)];
             if (answers.p6 !== 'NA') {
                 b3Items.push(Number(answers.p6));
             }
-            const b3Score = b3Items.reduce((a, b) => a + b, 0) / b3Items.length;
+            b3Items.push(Number(answers.p7));
+            const b3Score = b3Items.reduce((acc, v) => acc + v, 0) / b3Items.length;
 
-            // Bloque 4: P8, P9, P10 (1 a 5 estrellas -> * 20)
-            const p10Pct = Number(answers.p10) * 20;
-            const b4Score = (Number(answers.p8) + Number(answers.p9) + p10Pct) / 3;
+            // Bloque 4: Servicio (P8, P9, P10 [1-5 estrellas -> 0-100])
+            const starPercent = ((Number(answers.p10) - 1) / 4) * 100;
+            const b4Score = (Number(answers.p8) + Number(answers.p9) + starPercent) / 3;
 
-            // Calificación Final Ponderada
             const totalScore = (
-                (b1Score * weights.b1) +
-                (b2Score * weights.b2) +
-                (b3Score * weights.b3) +
-                (b4Score * weights.b4)
-            ) / 100;
+                (b1Score * (weights.b1 / 100)) +
+                (b2Score * (weights.b2 / 100)) +
+                (b3Score * (weights.b3 / 100)) +
+                (b4Score * (weights.b4 / 100))
+            );
 
             return {
                 b1: Number(b1Score.toFixed(1)),
@@ -1497,156 +1510,142 @@
             };
         }
 
-        function handleAuditSubmit(e) {
-            e.preventDefault();
-            const p10Val = document.getElementById('p10-value').value;
-            if (!p10Val) {
-                showToast('Por favor califica con estrellas (P10)', '⭐');
-                return;
-            }
-
-            const form = e.target;
-            const formData = new FormData(form);
-            const routeId = document.getElementById('audit-route').value;
-            const routeObj = appState.routes.find(r => r.id === routeId) || { id: routeId, code: 'Ruta', seller: 'Vendedor' };
-            const storeNameInput = document.getElementById('audit-store').value.trim();
-            const clientStatusVal = formData.get('clientStatus');
-
-            // Verificar o registrar automáticamente tienda en Base de Clientes
-            let clientId = document.getElementById('audit-client-id').value;
-            let existingClient = appState.clients.find(c => c.id === clientId || c.storeName.toLowerCase() === storeNameInput.toLowerCase());
-            if (!existingClient) {
-                existingClient = {
-                    id: 'cli_' + Date.now(),
-                    storeName: storeNameInput,
-                    ownerName: '',
-                    routeId: routeObj.id,
-                    phone: '',
-                    address: 'Registrado desde captura en campo',
-                    status: clientStatusVal,
-                    lat: supervisorCoords ? supervisorCoords.lat : null,
-                    lng: supervisorCoords ? supervisorCoords.lng : null
-                };
-                appState.clients.unshift(existingClient);
-            } else {
-                existingClient.status = clientStatusVal;
-                existingClient.routeId = routeObj.id;
-            }
-
-            const answers = {
-                p1: formData.get('p1'),
-                p2: formData.get('p2'),
-                p3: formData.get('p3'),
-                p4: formData.get('p4'),
-                p5: formData.get('p5'),
-                p6: formData.get('p6'),
-                p7: formData.get('p7'),
-                p8: formData.get('p8'),
-                p9: formData.get('p9'),
-                p10: p10Val
-            };
-
-            const scores = calculateAuditScores(answers);
-            const now = new Date();
-
-            const auditRecord = {
-                id: 'aud_' + Date.now(),
-                clientId: existingClient.id,
-                timestamp: now.toISOString(),
-                dateStr: now.toISOString().split('T')[0],
-                routeId: routeObj.id,
-                routeCode: routeObj.code,
-                sellerName: routeObj.seller,
-                storeName: storeNameInput,
-                clientStatus: clientStatusVal,
-                answers,
-                scores,
-                comment: document.getElementById('audit-comment').value.trim()
-            };
-
-            appState.audits.unshift(auditRecord);
-            saveState();
-
-            // Mostrar Alerta Visual con Semáforo
-            showAuditResultModal(auditRecord);
-
-            // Limpiar formulario
-            form.reset();
-            document.getElementById('audit-client-id').value = '';
-            document.getElementById('p10-value').value = '';
-            document.getElementById('star-label').textContent = 'Selecciona estrellas';
-            document.querySelectorAll('#star-container .star-btn').forEach(b => {
-                b.classList.add('text-slate-300');
-                b.classList.remove('star-active');
-            });
-            updateClock();
-        }
-
-        function getTrafficLightInfo(score) {
-            if (score >= appState.thresholds.green) {
+        function getSemaforoInfo(score) {
+            const g = Number(appState.thresholds.green) || 85;
+            const y = Number(appState.thresholds.yellow) || 70;
+            if (score >= g) {
                 return {
                     level: 'VERDE',
-                    label: 'Excelencia Operativa',
-                    bgClass: 'bg-emerald-100 border-emerald-300 text-emerald-800',
-                    badgeClass: 'bg-emerald-500 text-white',
-                    hex: '#10b981',
-                    icon: '🟢'
+                    label: `VERDE (${score} pts)`,
+                    badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300',
+                    barColor: '#10b981',
+                    boxClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+                    icon: '🟢',
+                    planText: appState.thresholds.planGreen
                 };
-            } else if (score >= appState.thresholds.yellow) {
+            } else if (score >= y) {
                 return {
                     level: 'AMARILLO',
-                    label: 'Vendedor Despachador / Atención Media',
-                    bgClass: 'bg-amber-100 border-amber-300 text-amber-800',
-                    badgeClass: 'bg-amber-500 text-slate-950',
-                    hex: '#f59e0b',
-                    icon: '🟡'
+                    label: `AMARILLO (${score} pts)`,
+                    badgeClass: 'bg-amber-100 text-amber-800 border border-amber-300',
+                    barColor: '#f59e0b',
+                    boxClass: 'bg-amber-50 border-amber-300 text-amber-900',
+                    icon: '🟡',
+                    planText: appState.thresholds.planYellow
                 };
             } else {
                 return {
                     level: 'ROJO',
-                    label: 'Alerta Crítica de Servicio',
-                    bgClass: 'bg-rose-100 border-rose-300 text-rose-800',
-                    badgeClass: 'bg-rose-600 text-white',
-                    hex: '#e11d48',
-                    icon: '🔴'
+                    label: `ROJO (${score} pts)`,
+                    badgeClass: 'bg-rose-100 text-rose-800 border border-rose-300',
+                    barColor: '#e11d48',
+                    boxClass: 'bg-rose-50 border-rose-300 text-rose-900',
+                    icon: '🔴',
+                    planText: appState.thresholds.planRed
                 };
             }
         }
 
-        function showAuditResultModal(record) {
-            const tl = getTrafficLightInfo(record.scores.total);
-            document.getElementById('modal-icon').textContent = tl.icon;
-            document.getElementById('modal-icon').className = `w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-inner ${tl.bgClass}`;
-            document.getElementById('modal-title').textContent = `Semáforo ${tl.level}`;
-            document.getElementById('modal-subtitle').textContent = `${record.storeName} (${record.routeCode})`;
-            
-            const scoreBox = document.getElementById('modal-score-box');
-            scoreBox.textContent = `${record.scores.total} / 100 pts`;
-            scoreBox.className = `py-3 px-4 rounded-2xl border font-extrabold text-3xl ${tl.bgClass}`;
+        function handleAuditSubmit(event) {
+            event.preventDefault();
+            const p10Val = document.getElementById('p10-value').value;
+            if (!p10Val) {
+                showToast('Selecciona de 1 a 5 estrellas en P10', '⚠️');
+                return;
+            }
 
-            document.getElementById('modal-detail').innerHTML = `
-                <strong>Desglose:</strong> Portafolio ${record.scores.b1}% • Disciplina ${record.scores.b2}% • Ejecución ${record.scores.b3}% • Servicio ${record.scores.b4}%
-            `;
+            const routeId = document.getElementById('audit-route').value;
+            const routeObj = appState.routes.find(r => r.id === routeId) || appState.routes[0];
+            const storeName = document.getElementById('audit-store').value.trim();
+            const clientStatus = document.querySelector('input[name="clientStatus"]:checked').value;
+            const comment = document.getElementById('audit-comment').value.trim();
 
-            document.getElementById('modal-actions').innerHTML = `
-                <button onclick="closeModal()" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm transition">
-                    Registrar Siguiente Tienda
-                </button>
-            `;
+            // Registrar o actualizar cliente automáticamente en la Base de Clientes
+            let linkedClientId = document.getElementById('audit-client-id').value;
+            const existingClient = appState.clients.find(
+                c => c.id === linkedClientId || c.storeName.toLowerCase() === storeName.toLowerCase()
+            );
+            if (existingClient) {
+                existingClient.status = clientStatus;
+                existingClient.routeId = routeObj.id;
+                linkedClientId = existingClient.id;
+            } else if (storeName) {
+                const newClient = {
+                    id: 'cli_' + Date.now(),
+                    storeName,
+                    ownerName: '',
+                    routeId: routeObj.id,
+                    phone: '',
+                    address: '',
+                    status: clientStatus,
+                    lat: supervisorCoords ? supervisorCoords.lat : null,
+                    lng: supervisorCoords ? supervisorCoords.lng : null
+                };
+                appState.clients.unshift(newClient);
+                linkedClientId = newClient.id;
+            }
 
-            const modal = document.getElementById('custom-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
+            const answers = {
+                p1: document.querySelector('input[name="p1"]:checked').value,
+                p2: document.querySelector('input[name="p2"]:checked').value,
+                p3: document.querySelector('input[name="p3"]:checked').value,
+                p4: document.querySelector('input[name="p4"]:checked').value,
+                p5: document.querySelector('input[name="p5"]:checked').value,
+                p6: document.querySelector('input[name="p6"]:checked').value,
+                p7: document.querySelector('input[name="p7"]:checked').value,
+                p8: document.querySelector('input[name="p8"]:checked').value,
+                p9: document.querySelector('input[name="p9"]:checked').value,
+                p10: p10Val
+            };
 
-        function closeModal() {
-            const modal = document.getElementById('custom-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            const scores = calculateAuditScores(answers, appState.weights);
+            const now = new Date();
+
+            const record = {
+                id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                timestamp: now.toISOString(),
+                dateStr: now.toISOString().slice(0, 10),
+                displayDate: now.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' + now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+                routeId: routeObj.id,
+                routeCode: routeObj.code,
+                sellerName: routeObj.seller,
+                clientId: linkedClientId,
+                storeName,
+                clientStatus,
+                answers,
+                scores,
+                comment
+            };
+
+            appState.audits.unshift(record);
+            saveState();
+
+            const sem = getSemaforoInfo(scores.total);
+            showResultModal({
+                icon: sem.icon,
+                title: '¡Auditoría Guardada!',
+                subtitle: `${storeName} • ${routeObj.code} (${routeObj.seller})`,
+                scoreText: sem.label,
+                scoreBoxClass: sem.boxClass,
+                detailHtml: `Portafolio: <b>${scores.b1}%</b> | Disciplina: <b>${scores.b2}%</b><br>Ejecución: <b>${scores.b3}%</b> | Servicio: <b>${scores.b4}%</b>`
+            });
+
+            // Resetear formulario manteniendo la ruta seleccionada
+            const keepRoute = routeObj.id;
+            document.getElementById('audit-form').reset();
+            document.getElementById('audit-route').value = keepRoute;
+            document.getElementById('audit-client-id').value = '';
+            document.getElementById('p10-value').value = '';
+            document.getElementById('star-label').textContent = 'Selecciona estrellas';
+            document.querySelectorAll('#star-container .star-btn').forEach(b => {
+                b.classList.remove('star-active');
+                b.classList.add('text-slate-300');
+            });
+            updateStoreDatalist();
         }
 
         // =========================================================================
-        // PESTAÑA 2: DASHBOARD ANALÍTICO PROFUNDO (CHART.JS)
+        // PESTAÑA 2: DASHBOARD ANALÍTICO PROFUNDO
         // =========================================================================
         function resetDashboardFilters() {
             document.getElementById('filter-route').value = 'ALL';
@@ -1659,102 +1658,95 @@
         function getFilteredAudits() {
             const routeFilter = document.getElementById('filter-route').value;
             const statusFilter = document.getElementById('filter-status').value;
-            const startDate = document.getElementById('filter-date-start').value;
-            const endDate = document.getElementById('filter-date-end').value;
+            const dateStart = document.getElementById('filter-date-start').value;
+            const dateEnd = document.getElementById('filter-date-end').value;
 
             return appState.audits.filter(a => {
                 if (routeFilter !== 'ALL' && a.routeId !== routeFilter) return false;
                 if (statusFilter !== 'ALL' && a.clientStatus !== statusFilter) return false;
-                if (startDate && a.dateStr < startDate) return false;
-                if (endDate && a.dateStr > endDate) return false;
+                if (dateStart && a.dateStr < dateStart) return false;
+                if (dateEnd && a.dateStr > dateEnd) return false;
                 return true;
             });
         }
 
         function renderDashboard() {
             const filtered = getFilteredAudits();
-            const allAudits = appState.audits;
-
-            // 1. CÁLCULO DE KPIS
             const total = filtered.length;
             const activeCount = filtered.filter(a => a.clientStatus === 'Activo').length;
             const inactiveCount = total - activeCount;
 
+            // KPI 1: Total
             document.getElementById('kpi-total').textContent = total;
             document.getElementById('kpi-total-sub').textContent = `${activeCount} Activas • ${inactiveCount} Inactivas`;
 
-            if (total === 0) {
-                document.getElementById('kpi-avg-score').textContent = '0.0';
-                document.getElementById('kpi-avg-score').className = 'text-2xl sm:text-3xl font-extrabold text-slate-400 mt-1';
-                document.getElementById('kpi-score-badge').textContent = 'Sin registros';
-                document.getElementById('kpi-variety').textContent = '0%';
-                document.getElementById('kpi-cold-visit').textContent = '0%';
-                document.getElementById('kpi-peps-cooler').textContent = '0%';
+            // KPI 2: Promedio General
+            const avgScore = total ? (filtered.reduce((s, a) => s + a.scores.total, 0) / total) : 0;
+            const avgEl = document.getElementById('kpi-avg-score');
+            const badgeEl = document.getElementById('kpi-score-badge');
+            avgEl.textContent = total ? avgScore.toFixed(1) : '0.0';
+
+            if (!total) {
+                avgEl.className = 'text-2xl sm:text-3xl font-extrabold mt-1 text-slate-400';
+                badgeEl.textContent = 'Sin auditorías';
+                badgeEl.className = 'text-[11px] font-bold mt-1 text-slate-400';
             } else {
-                const avgScore = filtered.reduce((acc, a) => acc + a.scores.total, 0) / total;
-                const tl = getTrafficLightInfo(avgScore);
-                const scoreEl = document.getElementById('kpi-avg-score');
-                scoreEl.textContent = avgScore.toFixed(1);
-                scoreEl.style.color = tl.hex;
-                const badgeEl = document.getElementById('kpi-score-badge');
-                badgeEl.textContent = `${tl.icon} Nivel ${tl.level}`;
-                badgeEl.style.color = tl.hex;
-
-                // % Cobertura Variedad (P1 == 100)
-                const varietyPct = (filtered.filter(a => Number(a.answers.p1) === 100).length / total) * 100;
-                document.getElementById('kpi-variety').textContent = `${Math.round(varietyPct)}%`;
-
-                // % Efectividad Visita en Frío (P4 == 100)
-                const coldVisitPct = (filtered.filter(a => Number(a.answers.p4) === 100).length / total) * 100;
-                document.getElementById('kpi-cold-visit').textContent = `${Math.round(coldVisitPct)}%`;
-
-                // % Cumplimiento PEPS y Enfriador
-                let pepsCoolerSum = 0;
-                filtered.forEach(a => {
-                    const p7 = Number(a.answers.p7);
-                    const p6 = a.answers.p6 === 'NA' ? p7 : Number(a.answers.p6);
-                    pepsCoolerSum += (p6 + p7) / 2;
-                });
-                document.getElementById('kpi-peps-cooler').textContent = `${Math.round(pepsCoolerSum / total)}%`;
+                const sem = getSemaforoInfo(avgScore);
+                avgEl.className = `text-2xl sm:text-3xl font-extrabold mt-1 ${sem.level === 'VERDE' ? 'text-emerald-600' : sem.level === 'AMARILLO' ? 'text-amber-600' : 'text-rose-600'}`;
+                badgeEl.textContent = `Semáforo ${sem.level}`;
+                badgeEl.className = `text-[11px] font-bold mt-1 ${sem.level === 'VERDE' ? 'text-emerald-700' : sem.level === 'AMARILLO' ? 'text-amber-700' : 'text-rose-700'}`;
             }
 
-            // 2. GRÁFICA DE BARRAS: RANKING POR RUTA
-            renderRoutesBarChart(filtered);
+            // KPI 3: Cobertura Variedad (P1)
+            const p1Avg = total ? (filtered.reduce((s, a) => s + Number(a.answers.p1), 0) / total) : 0;
+            document.getElementById('kpi-variety').textContent = `${Math.round(p1Avg)}%`;
 
-            // 3. GRÁFICA DE RADAR: 4 BLOQUES (FILTRADO VS GENERAL)
-            renderBlocksRadarChart(filtered, allAudits);
+            // KPI 4: Efectividad Visita en Frío (P4)
+            const p4Avg = total ? (filtered.reduce((s, a) => s + Number(a.answers.p4), 0) / total) : 0;
+            document.getElementById('kpi-cold-visit').textContent = `${Math.round(p4Avg)}%`;
 
-            // 4. GRÁFICA HORIZONTAL: P1 A P10 DE MENOR A MAYOR
-            renderQuestionsHorizontalChart(filtered);
+            // KPI 5: PEPS y Enfriadores (P6 válidos + P7)
+            let pepsCoolerSum = 0;
+            let pepsCoolerCount = 0;
+            filtered.forEach(a => {
+                pepsCoolerSum += Number(a.answers.p7);
+                pepsCoolerCount += 1;
+                if (a.answers.p6 !== 'NA') {
+                    pepsCoolerSum += Number(a.answers.p6);
+                    pepsCoolerCount += 1;
+                }
+            });
+            const pepsCoolerPct = pepsCoolerCount ? Math.round(pepsCoolerSum / pepsCoolerCount) : 0;
+            document.getElementById('kpi-peps-cooler').textContent = `${pepsCoolerPct}%`;
 
-            // 5. COMPARATIVA ACTIVOS VS INACTIVOS
+            renderRoutesRankingChart();
+            renderRadarChart(filtered);
+            renderQuestionsChart(filtered);
             renderStatusGapChart(filtered);
         }
 
-        function renderRoutesBarChart(filteredData) {
+        function renderRoutesRankingChart() {
             const ctx = document.getElementById('chart-routes').getContext('2d');
-            if (chartInstances.routes) chartInstances.routes.destroy();
-
             const routeStats = appState.routes.map(r => {
-                const items = filteredData.filter(a => a.routeId === r.id);
-                const avg = items.length ? (items.reduce((s, a) => s + a.scores.total, 0) / items.length) : 0;
+                const rAudits = appState.audits.filter(a => a.routeId === r.id);
+                const avg = rAudits.length ? Number((rAudits.reduce((s, x) => s + x.scores.total, 0) / rAudits.length).toFixed(1)) : 0;
+                const sem = getSemaforoInfo(avg);
                 return {
                     label: r.code,
-                    seller: r.seller,
-                    avg: Number(avg.toFixed(1)),
-                    count: items.length,
-                    color: items.length ? getTrafficLightInfo(avg).hex : '#cbd5e1'
+                    avg,
+                    color: rAudits.length ? sem.barColor : '#cbd5e1'
                 };
             }).sort((a, b) => b.avg - a.avg);
 
+            if (chartInstances.routes) chartInstances.routes.destroy();
             chartInstances.routes = new Chart(ctx, {
                 type: 'bar',
                 data: {
-                    labels: routeStats.map(r => r.label),
+                    labels: routeStats.map(x => x.label),
                     datasets: [{
                         label: 'Calificación Promedio',
-                        data: routeStats.map(r => r.avg),
-                        backgroundColor: routeStats.map(r => r.color),
+                        data: routeStats.map(x => x.avg),
+                        backgroundColor: routeStats.map(x => x.color),
                         borderRadius: 8,
                         maxBarThickness: 38
                     }]
@@ -1762,63 +1754,52 @@
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                afterLabel: (context) => {
-                                    const stat = routeStats[context.dataIndex];
-                                    return `Vendedor: ${stat.seller} (${stat.count} aud.)`;
-                                }
-                            }
-                        }
-                    },
                     scales: {
-                        y: { beginAtZero: true, max: 100, grid: { color: '#f1f5f9' } },
-                        x: { grid: { display: false } }
-                    }
+                        y: { beginAtZero: true, max: 100, ticks: { stepSize: 20 } }
+                    },
+                    plugins: { legend: { display: false } }
                 }
             });
         }
 
-        function renderBlocksRadarChart(filteredData, allData) {
+        function renderRadarChart(filtered) {
             const ctx = document.getElementById('chart-radar').getContext('2d');
-            if (chartInstances.radar) chartInstances.radar.destroy();
-
-            const calcAvgBlocks = (arr) => {
-                if (!arr.length) return [0, 0, 0, 0];
+            const calcBlockAvgs = (list) => {
+                if (!list.length) return [0, 0, 0, 0];
+                const n = list.length;
                 return [
-                    Number((arr.reduce((s, a) => s + a.scores.b1, 0) / arr.length).toFixed(1)),
-                    Number((arr.reduce((s, a) => s + a.scores.b2, 0) / arr.length).toFixed(1)),
-                    Number((arr.reduce((s, a) => s + a.scores.b3, 0) / arr.length).toFixed(1)),
-                    Number((arr.reduce((s, a) => s + a.scores.b4, 0) / arr.length).toFixed(1))
+                    Number((list.reduce((s, a) => s + a.scores.b1, 0) / n).toFixed(1)),
+                    Number((list.reduce((s, a) => s + a.scores.b2, 0) / n).toFixed(1)),
+                    Number((list.reduce((s, a) => s + a.scores.b3, 0) / n).toFixed(1)),
+                    Number((list.reduce((s, a) => s + a.scores.b4, 0) / n).toFixed(1))
                 ];
             };
 
-            const filteredAvg = calcAvgBlocks(filteredData);
-            const generalAvg = calcAvgBlocks(allData);
+            const currentAvgs = calcBlockAvgs(filtered);
+            const generalAvgs = calcBlockAvgs(appState.audits);
 
+            if (chartInstances.radar) chartInstances.radar.destroy();
             chartInstances.radar = new Chart(ctx, {
                 type: 'radar',
                 data: {
                     labels: ['Portafolio', 'Disciplina', 'Ejecución', 'Servicio'],
                     datasets: [
                         {
-                            label: 'Selección Actual',
-                            data: filteredAvg,
+                            label: 'Filtro Actual',
+                            data: currentAvgs,
                             backgroundColor: 'rgba(245, 158, 11, 0.25)',
                             borderColor: '#d97706',
-                            borderWidth: 2.5,
+                            borderWidth: 2,
                             pointBackgroundColor: '#d97706'
                         },
                         {
                             label: 'Promedio CEDIS',
-                            data: generalAvg,
-                            backgroundColor: 'rgba(15, 23, 42, 0.08)',
-                            borderColor: '#64748b',
-                            borderDash: [5, 5],
+                            data: generalAvgs,
+                            backgroundColor: 'rgba(15, 23, 42, 0.12)',
+                            borderColor: '#0f172a',
                             borderWidth: 2,
-                            pointBackgroundColor: '#64748b'
+                            borderDash: [4, 4],
+                            pointBackgroundColor: '#0f172a'
                         }
                     ]
                 },
@@ -1826,251 +1807,222 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     scales: {
-                        r: {
-                            beginAtZero: true,
-                            max: 100,
-                            ticks: { stepSize: 25, backdropColor: 'transparent', font: { size: 10 } }
-                        }
-                    },
-                    plugins: {
-                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                        r: { beginAtZero: true, max: 100, ticks: { stepSize: 25, backdropColor: 'transparent' } }
                     }
                 }
             });
         }
 
-        function renderQuestionsHorizontalChart(filteredData) {
+        function renderQuestionsChart(filtered) {
             const ctx = document.getElementById('chart-questions').getContext('2d');
-            if (chartInstances.questions) chartInstances.questions.destroy();
-
             const qDefs = [
-                { key: 'p1', label: 'P1. Exhibición Variedad' },
-                { key: 'p2', label: 'P2. Empuje Portafolio' },
-                { key: 'p3', label: 'P3. Puntualidad Ruta' },
-                { key: 'p4', label: 'P4. Visita en Frío' },
-                { key: 'p5', label: 'P5. Producto Visible' },
-                { key: 'p6', label: 'P6. Estado Enfriador' },
-                { key: 'p7', label: 'P7. Rotación PEPS' },
-                { key: 'p8', label: 'P8. POP y Precios' },
-                { key: 'p9', label: 'P9. Nota y Cobro' },
-                { key: 'p10', label: 'P10. Trato Amable' }
+                { key: 'p1', name: 'P1. Variedad extra (2+ SKUs)' },
+                { key: 'p2', name: 'P2. Empuje de portafolio' },
+                { key: 'p3', name: 'P3. Puntualidad semanal' },
+                { key: 'p4', name: 'P4. Visita en frío (sin compra)' },
+                { key: 'p5', name: 'P5. Producto visible y disponible' },
+                { key: 'p6', name: 'P6. Enfriador limpio/sin inv.' },
+                { key: 'p7', name: 'P7. Rotación PEPS y acomodo' },
+                { key: 'p8', name: 'P8. Material POP y precios' },
+                { key: 'p9', name: 'P9. Nota y cobro sin errores' },
+                { key: 'p10', name: 'P10. Trato y amabilidad (★)' }
             ];
 
             const qStats = qDefs.map(q => {
-                let validCount = 0;
                 let sum = 0;
-                filteredData.forEach(a => {
+                let count = 0;
+                filtered.forEach(a => {
                     const val = a.answers[q.key];
-                    if (val !== 'NA' && val !== undefined) {
-                        validCount++;
-                        sum += q.key === 'p10' ? Number(val) * 20 : Number(val);
+                    if (q.key === 'p6' && val === 'NA') return;
+                    if (q.key === 'p10') {
+                        sum += ((Number(val) - 1) / 4) * 100;
+                    } else {
+                        sum += Number(val);
                     }
+                    count++;
                 });
-                const pct = validCount ? Math.round(sum / validCount) : 0;
-                return { label: q.label, pct };
-            }).sort((a, b) => a.pct - b.pct); // Ordenado de menor a mayor (cuello de botella arriba)
+                const pct = count ? Math.round(sum / count) : 0;
+                return { name: q.name, pct };
+            }).sort((a, b) => a.pct - b.pct); // Menor a mayor para ver cuellos de botella
 
+            if (chartInstances.questions) chartInstances.questions.destroy();
             chartInstances.questions = new Chart(ctx, {
                 type: 'bar',
                 data: {
-                    labels: qStats.map(q => q.label),
+                    labels: qStats.map(x => x.name),
                     datasets: [{
                         label: '% Cumplimiento',
-                        data: qStats.map(q => q.pct),
-                        backgroundColor: qStats.map(q => q.pct < 70 ? '#e11d48' : (q.pct < 85 ? '#f59e0b' : '#10b981')),
-                        borderRadius: 6,
-                        barThickness: 18
+                        data: qStats.map(x => x.pct),
+                        backgroundColor: qStats.map(x => x.pct < 70 ? '#e11d48' : (x.pct < 85 ? '#f59e0b' : '#10b981')),
+                        borderRadius: 6
                     }]
                 },
                 options: {
                     indexAxis: 'y',
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        x: { beginAtZero: true, max: 100, grid: { color: '#f1f5f9' } },
-                        y: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } }
-                    }
+                    scales: { x: { beginAtZero: true, max: 100 } },
+                    plugins: { legend: { display: false } }
                 }
             });
         }
 
-        function renderStatusGapChart(filteredData) {
+        function renderStatusGapChart(filtered) {
             const ctx = document.getElementById('chart-status-gap').getContext('2d');
+            const activeList = filtered.filter(a => a.clientStatus === 'Activo');
+            const inactiveList = filtered.filter(a => a.clientStatus !== 'Activo');
+
+            const activeAvg = activeList.length ? Number((activeList.reduce((s, x) => s + x.scores.total, 0) / activeList.length).toFixed(1)) : 0;
+            const inactiveAvg = inactiveList.length ? Number((inactiveList.reduce((s, x) => s + x.scores.total, 0) / inactiveList.length).toFixed(1)) : 0;
+
             if (chartInstances.gap) chartInstances.gap.destroy();
-
-            const actives = filteredData.filter(a => a.clientStatus === 'Activo');
-            const inactives = filteredData.filter(a => a.clientStatus !== 'Activo');
-
-            const avgAct = actives.length ? Number((actives.reduce((s, a) => s + a.scores.total, 0) / actives.length).toFixed(1)) : 0;
-            const avgInact = inactives.length ? Number((inactives.reduce((s, a) => s + a.scores.total, 0) / inactives.length).toFixed(1)) : 0;
-
             chartInstances.gap = new Chart(ctx, {
                 type: 'bar',
                 data: {
-                    labels: ['Clientes Activos', 'Inactivos (Recup.)'],
+                    labels: ['Clientes Activos', 'Inactivos / Recup.'],
                     datasets: [{
-                        data: [avgAct, avgInact],
-                        backgroundColor: ['#10b981', '#e11d48'],
+                        label: 'Puntaje Promedio',
+                        data: [activeAvg, inactiveAvg],
+                        backgroundColor: ['#059669', '#e11d48'],
                         borderRadius: 10,
-                        maxBarThickness: 55
+                        maxBarThickness: 64
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        y: { beginAtZero: true, max: 100 },
-                        x: { grid: { display: false } }
-                    }
+                    scales: { y: { beginAtZero: true, max: 100 } },
+                    plugins: { legend: { display: false } }
                 }
             });
 
             const insightEl = document.getElementById('gap-insight');
-            if (!actives.length || !inactives.length) {
-                insightEl.textContent = 'Registra auditorías tanto en clientes Activos como Inactivos para medir la brecha de abandono.';
+            if (!activeList.length && !inactiveList.length) {
+                insightEl.textContent = 'Sin datos suficientes para comparar estatus de clientes.';
             } else {
-                const diff = (avgAct - avgInact).toFixed(1);
+                const diff = (activeAvg - inactiveAvg).toFixed(1);
                 insightEl.innerHTML = diff > 0
-                    ? `⚠️ Los clientes inactivos recibieron <strong>${diff} pts menos</strong> de calidad de servicio que los activos.`
-                    : `✅ La atención en clientes de recuperación mantiene un nivel competitivo (${avgInact} pts).`;
+                    ? `Los clientes <b>Activos</b> reciben <b>+${diff} pts</b> más de calidad de servicio que los <b>Inactivos</b>.`
+                    : `Los clientes <b>Inactivos</b> registran <b>${Math.abs(diff)} pts</b> de diferencia respecto a los Activos.`;
             }
         }
 
         // =========================================================================
-        // PESTAÑA 3: SEMÁFORO Y PLANES DE ACCIÓN 1 A 1
+        // PESTAÑA 3: SEMÁFORO Y PLANES DE ACCIÓN
         // =========================================================================
         function renderSemaforoTab() {
-            document.getElementById('legend-green').textContent = `Verde ≥ ${appState.thresholds.green}`;
-            document.getElementById('legend-yellow').textContent = `Amarillo ${appState.thresholds.yellow}-${appState.thresholds.green - 1}`;
-            document.getElementById('legend-red').textContent = `Rojo < ${appState.thresholds.yellow}`;
+            const g = Number(appState.thresholds.green) || 85;
+            const y = Number(appState.thresholds.yellow) || 70;
+            document.getElementById('legend-green').textContent = `Verde ≥ ${g}`;
+            document.getElementById('legend-yellow').textContent = `Amarillo ${y}-${g - 1}`;
+            document.getElementById('legend-red').textContent = `Rojo < ${y}`;
 
             const tbody = document.getElementById('semaforo-table-body');
             const cardsGrid = document.getElementById('action-cards-grid');
             tbody.innerHTML = '';
             cardsGrid.innerHTML = '';
 
+            const blockNames = {
+                b1: 'Portafolio y Variedad',
+                b2: 'Disciplina de Ruta',
+                b3: 'Ejecución en Tienda',
+                b4: 'Servicio y Trato'
+            };
+
             appState.routes.forEach(route => {
-                const routeAudits = appState.audits.filter(a => a.routeId === route.id);
-                const count = routeAudits.length;
+                const rAudits = appState.audits.filter(a => a.routeId === route.id);
+                const count = rAudits.length;
+                const avgScore = count ? Number((rAudits.reduce((s, x) => s + x.scores.total, 0) / count).toFixed(1)) : 0;
 
-                if (count === 0) {
-                    tbody.innerHTML += `
-                        <tr class="text-slate-400">
-                            <td class="py-3 px-4 font-bold text-slate-700">${route.code}</td>
-                            <td class="py-3 px-4">${route.seller}</td>
-                            <td class="py-3 px-4 text-center">0</td>
-                            <td class="py-3 px-4 text-center">—</td>
-                            <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500">Sin Auditar</span></td>
-                            <td class="py-3 px-4 text-xs">Pendiente de visitas en campo</td>
-                        </tr>
-                    `;
-                    return;
+                // Promedio por bloque en la ruta
+                const blockAvgs = {
+                    b1: count ? rAudits.reduce((s, x) => s + x.scores.b1, 0) / count : 0,
+                    b2: count ? rAudits.reduce((s, x) => s + x.scores.b2, 0) / count : 0,
+                    b3: count ? rAudits.reduce((s, x) => s + x.scores.b3, 0) / count : 0,
+                    b4: count ? rAudits.reduce((s, x) => s + x.scores.b4, 0) / count : 0
+                };
+
+                let weakestKey = 'b1';
+                if (count > 0) {
+                    weakestKey = Object.keys(blockAvgs).reduce((minK, k) =>
+                        blockAvgs[k] < blockAvgs[minK] ? k : minK
+                    , 'b1');
                 }
-
-                const avgTotal = routeAudits.reduce((s, a) => s + a.scores.total, 0) / count;
-                const blocks = [
-                    { name: 'Portafolio y Variedad', val: routeAudits.reduce((s, a) => s + a.scores.b1, 0) / count },
-                    { name: 'Disciplina de Ruta', val: routeAudits.reduce((s, a) => s + a.scores.b2, 0) / count },
-                    { name: 'Ejecución en Tienda', val: routeAudits.reduce((s, a) => s + a.scores.b3, 0) / count },
-                    { name: 'Servicio y Trato', val: routeAudits.reduce((s, a) => s + a.scores.b4, 0) / count }
-                ];
-                blocks.sort((a, b) => a.val - b.val);
-                const weakest = blocks[0];
-                const tl = getTrafficLightInfo(avgTotal);
+                const weakestPct = Math.round(blockAvgs[weakestKey]);
+                const sem = count ? getSemaforoInfo(avgScore) : {
+                    level: 'SIN DATOS',
+                    label: 'Sin auditorías',
+                    badgeClass: 'bg-slate-100 text-slate-600 border border-slate-200',
+                    icon: '⚪',
+                    planText: 'Realiza auditorías en campo para generar el plan de coaching.'
+                };
 
                 // Fila en tabla
-                tbody.innerHTML += `
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="py-3 px-4 font-extrabold text-slate-900">${route.code}</td>
-                        <td class="py-3 px-4 font-medium text-slate-700">${route.seller}</td>
-                        <td class="py-3 px-4 text-center font-bold">${count}</td>
-                        <td class="py-3 px-4 text-center font-extrabold text-base" style="color:${tl.hex}">${avgTotal.toFixed(1)}</td>
-                        <td class="py-3 px-4">
-                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold ${tl.badgeClass}">
-                                ${tl.icon} ${tl.level}
-                            </span>
-                        </td>
-                        <td class="py-3 px-4 text-xs font-semibold text-slate-700">
-                            ${weakest.name} <span class="text-rose-600 font-bold">(${Math.round(weakest.val)}%)</span>
-                        </td>
-                    </tr>
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(route.code)}</td>
+                    <td class="py-3 px-4 text-slate-700 font-medium">${escapeHtml(route.seller)}</td>
+                    <td class="py-3 px-4 text-center font-semibold">${count}</td>
+                    <td class="py-3 px-4 text-center font-extrabold text-slate-900">${count ? avgScore.toFixed(1) : '--'}</td>
+                    <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${sem.badgeClass}">${sem.icon} ${sem.label}</span></td>
+                    <td class="py-3 px-4 text-xs font-semibold text-slate-700">${count ? `${blockNames[weakestKey]} (${weakestPct}%)` : 'Pendiente de evaluación'}</td>
                 `;
-
-                // Acción recomendada según nivel
-                let recommendedAction = appState.thresholds.planGreen;
-                if (tl.level === 'AMARILLO') recommendedAction = appState.thresholds.planYellow;
-                if (tl.level === 'ROJO') recommendedAction = appState.thresholds.planRed;
-
-                const tracking = appState.coachingTracking[route.id] || { checked: false, notes: '' };
+                tbody.appendChild(tr);
 
                 // Tarjeta de Plan de Acción
-                cardsGrid.innerHTML += `
-                    <div class="bg-white rounded-2xl border-2 p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4" style="border-color: ${tl.hex}40">
-                        <div>
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">${route.code}</span>
-                                    <h4 class="text-base sm:text-lg font-extrabold text-slate-900">${route.seller}</h4>
-                                </div>
-                                <div class="text-right">
-                                    <span class="px-3 py-1 rounded-full text-xs font-extrabold ${tl.badgeClass}">${tl.level} • ${avgTotal.toFixed(1)} pts</span>
-                                </div>
+                const track = appState.coachingTracking[route.id] || { done: false, notes: '' };
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4';
+                card.innerHTML = `
+                    <div class="space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-bold uppercase text-slate-400">${escapeHtml(route.code)}</span>
+                                <h4 class="font-extrabold text-base text-slate-900">${escapeHtml(route.seller)}</h4>
                             </div>
-
-                            <div class="mt-3 p-2.5 rounded-xl text-xs font-bold ${tl.bgClass}">
-                                Estatus: ${tl.level} — ${tl.label}
-                            </div>
-
-                            <div class="mt-3 space-y-2 text-xs sm:text-sm">
-                                <p class="text-slate-700">
-                                    <strong class="text-rose-600">🎯 Foco Rojo Específico:</strong> Debilidad principal en <strong>${weakest.name}</strong> (${Math.round(weakest.val)}% de cumplimiento).
-                                </p>
-                                <p class="text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
-                                    <strong class="text-slate-900 block mb-0.5">📋 Acción Recomendada para el Supervisor:</strong>
-                                    ${recommendedAction}
-                                </p>
-                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${sem.badgeClass}">${sem.icon} ${sem.level}</span>
                         </div>
-
-                        <div class="pt-3 border-t border-slate-100 space-y-2.5">
-                            <label class="flex items-center space-x-2.5 cursor-pointer select-none">
-                                <input type="checkbox" ${tracking.checked ? 'checked' : ''} onchange="updateCoachingTracking('${route.id}', 'checked', this.checked)" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500">
-                                <span class="text-xs sm:text-sm font-bold ${tracking.checked ? 'text-emerald-700 line-through' : 'text-slate-800'}">
-                                    Retroalimentación 1 a 1 ejecutada esta semana
-                                </span>
-                            </label>
-                            <input type="text" value="${tracking.notes.replace(/"/g, '&quot;')}" onchange="updateCoachingTracking('${route.id}', 'notes', this.value)" placeholder="Notas o compromiso acordado con el vendedor..." class="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs bg-slate-50 focus:bg-white">
+                        <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 text-xs font-bold text-rose-900">
+                            Foco rojo específico: ${count ? `${blockNames[weakestKey]} (${weakestPct}% de cumplimiento)` : 'Sin datos registrados'}
+                        </div>
+                        <div class="text-xs sm:text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+                            <span class="font-bold text-slate-900 block mb-0.5">Acción recomendada para supervisor:</span>
+                            ${escapeHtml(sem.planText)}
                         </div>
                     </div>
+                    <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                        <label class="flex items-center space-x-2.5 cursor-pointer select-none">
+                            <input type="checkbox" ${track.done ? 'checked' : ''} onchange="updateCoachingTrack('${route.id}', 'done', this.checked)" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500">
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">Retroalimentación / coaching ejecutado</span>
+                        </label>
+                        <input type="text" value="${escapeHtml(track.notes || '')}" oninput="updateCoachingTrack('${route.id}', 'notes', this.value)" placeholder="Notas de compromiso o acuerdos de la semana..." class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm">
+                    </div>
                 `;
+                cardsGrid.appendChild(card);
             });
         }
 
-        function updateCoachingTracking(routeId, field, value) {
+        function updateCoachingTrack(routeId, field, value) {
             if (!appState.coachingTracking[routeId]) {
-                appState.coachingTracking[routeId] = { checked: false, notes: '' };
+                appState.coachingTracking[routeId] = { done: false, notes: '' };
             }
             appState.coachingTracking[routeId][field] = value;
             saveState();
-            if (field === 'checked') renderSemaforoTab();
-            showToast('Seguimiento guardado', '✅');
+            if (field === 'done') {
+                showToast(value ? 'Coaching marcado como completado' : 'Seguimiento pendiente', '✅');
+            }
         }
 
         // =========================================================================
-        // PESTAÑA 5: BASE DE CLIENTES, MAPA LEAFLET Y RADAR DE 200 METROS
+        // PESTAÑA 4 (5 EN NAV): CLIENTES, RADAR 200M, MAPA LEAFLET Y OFFLINE
         // =========================================================================
         function initFieldMap() {
             if (fieldMap) return;
             const mapEl = document.getElementById('field-map');
-            if (!mapEl) return;
+            if (!mapEl || typeof L === 'undefined') return;
 
-            fieldMap = L.map('field-map', {
-                center: MAZATLAN_CENTER,
-                zoom: 13,
-                zoomControl: true
-            });
+            fieldMap = L.map('field-map', { zoomControl: true }).setView(MAZATLAN_CENTER, 13);
 
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
@@ -2080,10 +2032,9 @@
             markersLayer = L.layerGroup().addTo(fieldMap);
         }
 
-        // Fórmula de Haversine para calcular distancia exacta en metros entre dos coordenadas
-        function calculateHaversineMeters(lat1, lon1, lat2, lon2) {
-            const R = 6371000; // Radio de la Tierra en metros
-            const toRad = (deg) => (deg * Math.PI) / 180;
+        function getDistanceMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371000; // Radio terrestre en metros (Haversine)
+            const toRad = deg => (deg * Math.PI) / 180;
             const dLat = toRad(lat2 - lat1);
             const dLon = toRad(lon2 - lon1);
             const a =
@@ -2094,423 +2045,283 @@
             return Math.round(R * c);
         }
 
-        function getClientLastAudit(client) {
-            return appState.audits.find(a =>
-                (a.clientId && a.clientId === client.id) ||
-                a.storeName.toLowerCase() === client.storeName.toLowerCase()
-            );
-        }
-
         function locateSupervisorGPS(centerMap = true) {
             if (!navigator.geolocation) {
-                showToast('Tu navegador no soporta GPS', '⚠️');
+                showToast('Tu dispositivo no soporta geolocalización GPS', '⚠️');
                 return;
             }
-            showToast('Obteniendo ubicación GPS exacta...', '📡');
+            showToast('Obteniendo ubicación GPS...', '🎯');
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     supervisorCoords = {
-                        lat: Number(pos.coords.latitude.toFixed(6)),
-                        lng: Number(pos.coords.longitude.toFixed(6))
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude
                     };
-                    updateSupervisorMapLayer(centerMap);
+                    initFieldMap();
+                    drawSupervisorAndRadius(centerMap);
                     renderClientsAndMap();
-                    showToast('Ubicación GPS actualizada', '🎯');
+                    showToast('Ubicación GPS actualizada (Radar 200 m activo)', '📡');
                 },
                 (err) => {
-                    // Fallback inteligente a centro operativo Mazatlán si el usuario niega permisos en desktop
-                    supervisorCoords = { lat: MAZATLAN_CENTER[0], lng: MAZATLAN_CENTER[1] };
-                    updateSupervisorMapLayer(centerMap);
-                    renderClientsAndMap();
-                    showToast('GPS simulado en CEDIS Mazatlán (permiso denegado)', '📍');
+                    console.warn('GPS error:', err);
+                    showToast('No se pudo obtener GPS. Verifica permisos de ubicación.', '⚠️');
                 },
-                { enableHighAccuracy: true, timeout: 8000 }
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
         }
 
-        function updateSupervisorMapLayer(centerMap = false) {
+        function drawSupervisorAndRadius(centerMap = false) {
             if (!fieldMap || !supervisorCoords) return;
-            const latLng = [supervisorCoords.lat, supervisorCoords.lng];
 
-            if (supervisorMarker) {
-                supervisorMarker.setLatLng(latLng);
-            } else {
-                const pulseIcon = L.divIcon({
-                    className: '',
-                    html: '<div class="gps-pulse-marker"></div>',
-                    iconSize: [18, 18],
-                    iconAnchor: [9, 9]
-                });
-                supervisorMarker = L.marker(latLng, { icon: pulseIcon, zIndexOffset: 1000 })
-                    .addTo(fieldMap)
-                    .bindPopup('<strong>📍 Tu Ubicación Actual</strong><br><span class="text-xs">Radio de cobertura: 200 m</span>');
-            }
+            if (supervisorMarker) fieldMap.removeLayer(supervisorMarker);
+            if (radiusCircle) fieldMap.removeLayer(radiusCircle);
 
-            if (radiusCircle) {
-                radiusCircle.setLatLng(latLng);
-            } else {
-                radiusCircle = L.circle(latLng, {
-                    radius: 200,
-                    color: '#2563eb',
-                    weight: 2,
-                    fillColor: '#3b82f6',
-                    fillOpacity: 0.14
-                }).addTo(fieldMap);
-            }
+            const gpsIcon = L.divIcon({
+                className: '',
+                html: '<div class="gps-pulse-marker"></div>',
+                iconSize: [18, 18],
+                iconAnchor: [9, 9]
+            });
+
+            supervisorMarker = L.marker([supervisorCoords.lat, supervisorCoords.lng], { icon: gpsIcon })
+                .bindPopup('<b>📍 Tu Ubicación Actual</b><br><span class="text-xs">Radio de proximidad: 200 m</span>')
+                .addTo(fieldMap);
+
+            radiusCircle = L.circle([supervisorCoords.lat, supervisorCoords.lng], {
+                radius: 200,
+                color: '#2563eb',
+                weight: 2,
+                fillColor: '#3b82f6',
+                fillOpacity: 0.14
+            }).addTo(fieldMap);
 
             if (centerMap) {
-                fieldMap.setView(latLng, 16);
+                fieldMap.setView([supervisorCoords.lat, supervisorCoords.lng], 16);
             }
         }
 
         function onToggle200mFilter() {
-            const isChecked = document.getElementById('toggle-radius-200').checked;
-            if (isChecked && !supervisorCoords) {
+            const checked = document.getElementById('toggle-radius-200').checked;
+            if (checked && !supervisorCoords) {
                 locateSupervisorGPS(true);
             } else {
                 renderClientsAndMap();
             }
         }
 
+        function getClientLastAuditInfo(client) {
+            const matches = appState.audits.filter(a =>
+                (client.id && a.clientId === client.id) ||
+                a.storeName.toLowerCase() === client.storeName.toLowerCase()
+            );
+            if (!matches.length) {
+                return { score: null, color: '#64748b', badge: 'Sin Auditar', date: 'Nunca' };
+            }
+            const latest = matches[0];
+            const sem = getSemaforoInfo(latest.scores.total);
+            return {
+                score: latest.scores.total,
+                color: sem.barColor,
+                badge: `${sem.icon} ${latest.scores.total} pts`,
+                date: latest.displayDate
+            };
+        }
+
         function renderClientsAndMap() {
-            const searchQuery = (document.getElementById('client-search-input')?.value || '').toLowerCase();
+            initFieldMap();
+            const searchQuery = (document.getElementById('client-search-input')?.value || '').trim().toLowerCase();
             const routeFilter = document.getElementById('map-filter-route')?.value || 'ALL';
             const statusFilter = document.getElementById('map-filter-status')?.value || 'ALL';
             const only200m = document.getElementById('toggle-radius-200')?.checked || false;
 
-            const enrichedClients = appState.clients.map(c => {
-                const lastAudit = getClientLastAudit(c);
-                const distanceMeters = (supervisorCoords && c.lat && c.lng)
-                    ? calculateHaversineMeters(supervisorCoords.lat, supervisorCoords.lng, Number(c.lat), Number(c.lng))
-                    : null;
-                return { ...c, lastAudit, distanceMeters };
-            });
-
-            // Filtrado
-            const filtered = enrichedClients.filter(c => {
-                if (routeFilter !== 'ALL' && c.routeId !== routeFilter) return false;
-                if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
-                if (only200m && (c.distanceMeters === null || c.distanceMeters > 200)) return false;
-                if (searchQuery) {
-                    const haystack = `${c.storeName} ${c.ownerName} ${c.address} ${c.phone}`.toLowerCase();
-                    if (!haystack.includes(searchQuery)) return false;
-                }
-                return true;
-            });
-
-            // Ordenar por distancia si hay GPS activo
-            if (supervisorCoords) {
-                filtered.sort((a, b) => (a.distanceMeters ?? 999999) - (b.distanceMeters ?? 999999));
-            }
-
-            // Actualizar contador de proximidad 200m
-            const nearbyClients = enrichedClients
-                .filter(c => c.distanceMeters !== null && c.distanceMeters <= 200)
-                .sort((a, b) => a.distanceMeters - b.distanceMeters);
-
             const counterLabel = document.getElementById('nearby-counter-label');
             const nearbyPanel = document.getElementById('nearby-panel');
             const nearbyList = document.getElementById('nearby-cards-list');
+            const nearbyBadge = document.getElementById('nearby-badge-count');
+
+            // Calcular distancia si hay GPS del supervisor
+            const enriched = appState.clients.map(c => {
+                let distanceMeters = null;
+                if (supervisorCoords && c.lat !== null && c.lng !== null && c.lat !== '' && c.lng !== '') {
+                    const latN = Number(c.lat);
+                    const lngN = Number(c.lng);
+                    if (!isNaN(latN) && !isNaN(lngN)) {
+                        distanceMeters = getDistanceMeters(supervisorCoords.lat, supervisorCoords.lng, latN, lngN);
+                    }
+                }
+                return { ...c, distanceMeters, lastAudit: getClientLastAuditInfo(c) };
+            });
+
+            const within200 = enriched.filter(c => c.distanceMeters !== null && c.distanceMeters <= 200)
+                .sort((a, b) => a.distanceMeters - b.distanceMeters);
 
             if (supervisorCoords) {
-                counterLabel.textContent = `📡 ${nearbyClients.length} tiendas a ≤ 200m`;
+                counterLabel.textContent = `GPS activo • ${within200.length} a ≤ 200 m`;
                 nearbyPanel.classList.remove('hidden');
-                document.getElementById('nearby-badge-count').textContent = `${nearbyClients.length} en rango`;
-                nearbyList.innerHTML = nearbyClients.length
-                    ? nearbyClients.map(c => `
-                        <div class="bg-blue-900/70 border border-blue-700/80 rounded-xl p-3 flex items-center justify-between gap-2">
-                            <div class="overflow-hidden">
-                                <div class="font-bold text-xs sm:text-sm truncate">${c.storeName}</div>
-                                <div class="text-[11px] text-blue-200 font-semibold">A ${c.distanceMeters} metros • ${c.status}</div>
+                nearbyBadge.textContent = `${within200.length} ${within200.length === 1 ? 'tienda' : 'tiendas'}`;
+                nearbyList.innerHTML = '';
+
+                if (!within200.length) {
+                    nearbyList.innerHTML = '<p class="text-xs text-blue-200 col-span-full">No hay clientes registrados dentro de 200 metros de tu posición actual.</p>';
+                } else {
+                    within200.forEach(c => {
+                        const card = document.createElement('div');
+                        card.className = 'bg-blue-900/70 border border-blue-700/80 rounded-xl p-3 flex items-center justify-between gap-2';
+                        card.innerHTML = `
+                            <div class="min-w-0">
+                                <div class="font-bold text-xs sm:text-sm text-white truncate">${escapeHtml(c.storeName)}</div>
+                                <div class="text-[11px] text-blue-200 font-semibold">${c.distanceMeters} m • ${c.lastAudit.badge}</div>
                             </div>
-                            <button onclick="startAuditForClient('${c.id}')" class="shrink-0 px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-lg transition">
+                            <button onclick="auditClientDirectly('${c.id}')" class="px-2.5 py-1.5 bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-[11px] rounded-lg shrink-0">
                                 Auditar
                             </button>
-                        </div>
-                    `).join('')
-                    : `<div class="text-xs text-blue-200 col-span-full">No hay clientes registrados dentro de 200 metros de tu posición actual.</div>`;
+                        `;
+                        nearbyList.appendChild(card);
+                    });
+                }
             } else {
                 counterLabel.textContent = 'GPS inactivo';
                 nearbyPanel.classList.add('hidden');
             }
 
-            // Renderizar pines en Leaflet
-            if (fieldMap && markersLayer) {
+            // Filtrar clientes
+            const filtered = enriched.filter(c => {
+                if (routeFilter !== 'ALL' && c.routeId !== routeFilter) return false;
+                if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
+                if (only200m && (c.distanceMeters === null || c.distanceMeters > 200)) return false;
+                if (searchQuery) {
+                    const hay = `${c.storeName} ${c.ownerName || ''} ${c.address || ''} ${c.phone || ''}`.toLowerCase();
+                    if (!hay.includes(searchQuery)) return false;
+                }
+                return true;
+            });
+
+            // Dibujar pines en Leaflet y encuadrar por coordenadas GPS reales
+            if (markersLayer) {
                 markersLayer.clearLayers();
+                const boundsPoints = [];
+
                 filtered.forEach(c => {
-                    if (!c.lat || !c.lng) return;
-                    const routeObj = appState.routes.find(r => r.id === c.routeId);
-                    let pinColor = '#64748b'; // Gris: Sin auditar
-                    let scoreText = 'Sin auditoría previa';
-
-                    if (c.lastAudit) {
-                        const tl = getTrafficLightInfo(c.lastAudit.scores.total);
-                        pinColor = tl.hex;
-                        scoreText = `Última calif: <strong>${c.lastAudit.scores.total} pts</strong> (${tl.level})`;
+                    const latNum = Number(c.lat);
+                    const lngNum = Number(c.lng);
+                    if (c.lat === null || c.lng === null || c.lat === '' || c.lng === '' || isNaN(latNum) || isNaN(lngNum)) {
+                        return;
                     }
+                    boundsPoints.push([latNum, lngNum]);
 
-                    const isInside200 = c.distanceMeters !== null && c.distanceMeters <= 200;
-                    const markerHtml = `
-                        <div style="
-                            width: ${isInside200 ? '24px' : '18px'};
-                            height: ${isInside200 ? '24px' : '18px'};
-                            background: ${pinColor};
-                            border: ${isInside200 ? '3px solid #2563eb' : '2.5px solid #ffffff'};
-                            border-radius: 50%;
-                            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-                        "></div>
-                    `;
+                    const isNear = c.distanceMeters !== null && c.distanceMeters <= 200;
+                    const pinColor = c.lastAudit.color;
+                    const ringStyle = isNear ? 'box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.55);' : '';
 
                     const icon = L.divIcon({
                         className: '',
-                        html: markerHtml,
-                        iconSize: [24, 24],
-                        iconAnchor: [12, 12]
+                        html: `<div style="background:${pinColor};width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);${ringStyle}"></div>`,
+                        iconSize: [22, 22],
+                        iconAnchor: [11, 11]
                     });
 
-                    const distLine = c.distanceMeters !== null
-                        ? `<div style="color:#1d4ed8;font-weight:700;font-size:11px;margin-top:2px;">📏 Distancia: ${c.distanceMeters} m</div>`
-                        : '';
-
-                    const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
+                    const routeObj = appState.routes.find(r => r.id === c.routeId);
+                    const distText = c.distanceMeters !== null ? `<br><b>Distancia:</b> ${c.distanceMeters} m` : '';
+                    const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${latNum},${lngNum}`;
 
                     const popupHtml = `
-                        <div style="min-width:195px;font-family:Inter,sans-serif;">
-                            <div style="font-weight:800;font-size:13px;color:#0f172a;">${c.storeName}</div>
-                            <div style="font-size:11px;color:#475569;">${routeObj ? routeObj.code + ' (' + routeObj.seller + ')' : ''}</div>
-                            <div style="font-size:11px;margin-top:4px;">${scoreText}</div>
-                            ${distLine}
-                            <div style="display:flex;gap:6px;margin-top:8px;">
-                                <button onclick="startAuditForClient('${c.id}')" style="flex:1;background:#f59e0b;color:#0f172a;font-weight:800;font-size:11px;padding:6px 8px;border-radius:8px;border:none;cursor:pointer;">
-                                    📋 Auditar ahora
-                                </button>
-                                <a href="${navUrl}" target="_blank" rel="noopener" style="background:#0f172a;color:#ffffff;font-weight:700;font-size:11px;padding:6px 8px;border-radius:8px;text-decoration:none;">
-                                    🧭 Ir
-                                </a>
+                        <div class="text-xs space-y-1.5 min-w-[185px]">
+                            <div class="font-extrabold text-sm text-slate-900">${escapeHtml(c.storeName)}</div>
+                            <div class="text-slate-600"><b>Ruta:</b> ${escapeHtml(routeObj ? routeObj.code : 'Sin ruta')} • ${escapeHtml(c.status)}</div>
+                            <div class="text-slate-700"><b>Última audit.:</b> ${c.lastAudit.badge} ${distText}</div>
+                            <div class="flex gap-1.5 pt-1">
+                                <button onclick="auditClientDirectly('${c.id}')" class="flex-1 py-1.5 px-2 bg-amber-500 text-slate-950 font-bold rounded-lg text-[11px]">Auditar ahora</button>
+                                <button onclick="openClientModal('${c.id}')" class="py-1.5 px-2 bg-slate-200 text-slate-800 font-bold rounded-lg text-[11px]">Editar</button>
+                                <a href="${navUrl}" target="_blank" rel="noopener" class="py-1.5 px-2 bg-blue-600 text-white font-bold rounded-lg text-[11px] no-underline">GPS</a>
                             </div>
                         </div>
                     `;
 
-                    L.marker([Number(c.lat), Number(c.lng)], { icon })
+                    L.marker([latNum, lngNum], { icon })
                         .bindPopup(popupHtml)
                         .addTo(markersLayer);
                 });
+
+                // Encuadrar automáticamente los clientes según sus coordenadas GPS reales
+                if (boundsPoints.length > 0 && !supervisorCoords) {
+                    if (boundsPoints.length === 1) {
+                        fieldMap.setView(boundsPoints[0], 16);
+                    } else if (searchQuery || routeFilter !== 'ALL' || only200m || !fieldMap._hasFittedClientsOnce) {
+                        fieldMap.fitBounds(boundsPoints, { padding: [35, 35], maxZoom: 16 });
+                        fieldMap._hasFittedClientsOnce = true;
+                    }
+                }
             }
 
-            // Renderizar Tarjetas del Directorio
-            const grid = document.getElementById('clients-cards-grid');
-            document.getElementById('clients-count-label').textContent = `${filtered.length} clientes mostrados`;
-
-            if (!filtered.length) {
-                grid.innerHTML = `<div class="col-span-full py-8 text-center text-slate-400 text-xs">No se encontraron clientes con los filtros actuales. Agrega uno nuevo o carga los datos Demo.</div>`;
-                return;
+            const countLabel = document.getElementById('clients-count-label');
+            if (countLabel) {
+                const pinnedCount = filtered.filter(c => c.lat !== null && c.lng !== null && c.lat !== '' && c.lng !== '' && !isNaN(Number(c.lat)) && !isNaN(Number(c.lng))).length;
+                countLabel.textContent = `${pinnedCount} con GPS (${filtered.length} total)`;
             }
-
-            grid.innerHTML = filtered.map(c => {
-                const routeObj = appState.routes.find(r => r.id === c.routeId);
-                const tl = c.lastAudit ? getTrafficLightInfo(c.lastAudit.scores.total) : null;
-                const badgeHtml = tl
-                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tl.badgeClass}">${c.lastAudit.scores.total} pts</span>`
-                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Sin auditar</span>`;
-
-                const distBadge = c.distanceMeters !== null
-                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.distanceMeters <= 200 ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'}">📏 ${c.distanceMeters} m</span>`
-                    : '';
-
-                return `
-                    <div class="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/50 hover:bg-white transition flex flex-col justify-between space-y-3">
-                        <div>
-                            <div class="flex items-start justify-between gap-2">
-                                <h4 class="font-extrabold text-sm text-slate-900 leading-snug">${c.storeName}</h4>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    ${distBadge}
-                                    ${badgeHtml}
-                                </div>
-                            </div>
-                            <p class="text-xs font-semibold text-amber-700 mt-0.5">${routeObj ? `${routeObj.code} • ${routeObj.seller}` : 'Sin ruta'}</p>
-                            <div class="mt-2 space-y-1 text-xs text-slate-600">
-                                ${c.ownerName ? `<div>👤 ${c.ownerName}</div>` : ''}
-                                ${c.phone ? `<div>📞 ${c.phone}</div>` : ''}
-                                ${c.address ? `<div class="truncate" title="${c.address}">📍 ${c.address}</div>` : ''}
-                                <div class="text-[11px] font-mono text-slate-400">
-                                    ${c.lat && c.lng ? `GPS: ${Number(c.lat).toFixed(4)}, ${Number(c.lng).toFixed(4)}` : '⚠️ Sin coordenadas GPS'}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="pt-2.5 border-t border-slate-200/80 flex items-center gap-1.5">
-                            <button onclick="startAuditForClient('${c.id}')" class="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-xl transition">
-                                📋 Auditar
-                            </button>
-                            ${c.lat && c.lng ? `
-                                <button onclick="focusClientOnMap('${c.id}')" class="px-2.5 py-2 bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-xs rounded-xl transition" title="Ver en mapa">
-                                    🗺️
-                                </button>
-                            ` : ''}
-                            <button onclick="openClientModal('${c.id}')" class="px-2.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs rounded-xl transition" title="Editar cliente">
-                                ✏️
-                            </button>
-                            <button onclick="deleteClient('${c.id}')" class="px-2.5 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs rounded-xl transition" title="Eliminar cliente">
-                                🗑️
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function startAuditForClient(clientId) {
-            const client = appState.clients.find(c => c.id === clientId);
-            if (!client) return;
-
-            if (isMapFullscreen) toggleMapFullscreen(false);
-            switchTab('captura');
-
-            document.getElementById('audit-route').value = client.routeId;
-            updateStoreDatalist();
-            document.getElementById('audit-store').value = client.storeName;
-            document.getElementById('audit-client-id').value = client.id;
-
-            const statusRadio = document.querySelector(`input[name="clientStatus"][value="${client.status}"]`);
-            if (statusRadio) statusRadio.checked = true;
-
-            showToast(`Auditando: ${client.storeName}`, '📋');
         }
 
         function focusClientOnMap(clientId) {
             const client = appState.clients.find(c => c.id === clientId);
-            if (!client || !client.lat || !client.lng || !fieldMap) return;
+            if (!client || client.lat === null || client.lng === null || client.lat === '' || client.lng === '') {
+                showToast('Este cliente aún no tiene coordenadas GPS guardadas', '⚠️');
+                return;
+            }
+            initFieldMap();
             fieldMap.setView([Number(client.lat), Number(client.lng)], 17);
             document.getElementById('map-wrapper').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
-        // PANTALLA COMPLETA DEL MAPA + ESC
-        function toggleMapFullscreen(forceState = null) {
-            const wrapper = document.getElementById('map-wrapper');
-            const mapDiv = document.getElementById('field-map');
-            const textEl = document.getElementById('fullscreen-text');
-            const iconEl = document.getElementById('fullscreen-icon');
+        function auditClientDirectly(clientId) {
+            const client = appState.clients.find(c => c.id === clientId);
+            if (!client) return;
+            if (isMapFullscreen) toggleMapFullscreen(false);
 
-            isMapFullscreen = forceState !== null ? forceState : !isMapFullscreen;
-
-            if (isMapFullscreen) {
-                wrapper.classList.add('map-fullscreen');
-                mapDiv.classList.remove('h-[380px]', 'sm:h-[460px]');
-                mapDiv.classList.add('h-full');
-                textEl.textContent = 'Salir (ESC)';
-                iconEl.textContent = '✕';
-            } else {
-                wrapper.classList.remove('map-fullscreen');
-                mapDiv.classList.add('h-[380px]', 'sm:h-[460px]');
-                mapDiv.classList.remove('h-full');
-                textEl.textContent = 'Pantalla Completa';
-                iconEl.textContent = '⛶';
+            switchTab('captura');
+            const routeSel = document.getElementById('audit-route');
+            if (client.routeId && Array.from(routeSel.options).some(o => o.value === client.routeId)) {
+                routeSel.value = client.routeId;
             }
+            updateStoreDatalist();
+            document.getElementById('audit-store').value = client.storeName;
+            document.getElementById('audit-client-id').value = client.id;
+            const statusRadio = document.querySelector(`input[name="clientStatus"][value="${client.status}"]`);
+            if (statusRadio) statusRadio.checked = true;
 
-            setTimeout(() => {
-                if (fieldMap) fieldMap.invalidateSize();
-            }, 150);
+            showToast(`Listo para auditar: ${client.storeName}`, '📋');
         }
 
-        // DESCARGA DE TESELAS (TILES) DE MAPA PARA MODO OFFLINE
-        async function downloadOfflineMapTiles() {
-            if (!fieldMap) return;
-            if (!('caches' in window)) {
-                showToast('Tu navegador no soporta Cache API para mapas offline', '⚠️');
-                return;
-            }
-
-            const bounds = fieldMap.getBounds();
-            const currentZoom = Math.min(Math.max(fieldMap.getZoom(), 13), 16);
-            const zooms = [currentZoom, Math.min(currentZoom + 1, 17)];
-
-            const lon2tile = (lon, zoom) => Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
-            const lat2tile = (lat, zoom) => Math.floor(
-                ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) *
-                Math.pow(2, zoom)
-            );
-
-            const tileUrls = [];
-            zooms.forEach(z => {
-                const minX = lon2tile(bounds.getWest(), z);
-                const maxX = lon2tile(bounds.getEast(), z);
-                const minY = lat2tile(bounds.getNorth(), z);
-                const maxY = lat2tile(bounds.getSouth(), z);
-
-                for (let x = minX; x <= maxX; x++) {
-                    for (let y = minY; y <= maxY; y++) {
-                        if (tileUrls.length < 120) {
-                            tileUrls.push(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`);
-                        }
-                    }
-                }
-            });
-
-            const box = document.getElementById('offline-download-box');
-            const bar = document.getElementById('offline-progress-bar');
-            const pctText = document.getElementById('offline-pct-text');
-            const statusText = document.getElementById('offline-status-text');
-
-            box.classList.remove('hidden');
-            bar.style.width = '0%';
-            statusText.textContent = `Descargando ${tileUrls.length} cuadrantes de mapa...`;
-
-            try {
-                const cache = await caches.open('osm-field-tiles-v1');
-                let completed = 0;
-
-                for (const url of tileUrls) {
-                    try {
-                        const req = new Request(url, { mode: 'no-cors' });
-                        const res = await fetch(req);
-                        await cache.put(req, res);
-                    } catch (_) {
-                        // Continuar con siguientes teselas si alguna falla
-                    }
-                    completed++;
-                    const pct = Math.round((completed / tileUrls.length) * 100);
-                    bar.style.width = `${pct}%`;
-                    pctText.textContent = `${pct}%`;
-                }
-
-                statusText.textContent = '✅ Zona guardada en caché para consulta sin internet';
-                document.getElementById('offline-ready-badge').classList.remove('hidden');
-                showToast('Mapa offline descargado correctamente', '📥');
-                setTimeout(() => box.classList.add('hidden'), 3500);
-            } catch (e) {
-                box.classList.add('hidden');
-                showToast('Error al descargar teselas offline', '⚠️');
-            }
-        }
-
-        // MODAL CRUD CLIENTES
         function openClientModal(clientId = null) {
-            const modal = document.getElementById('client-crud-modal');
+            syncUIWithState();
             const form = document.getElementById('client-crud-form');
             form.reset();
+            document.getElementById('client-edit-id').value = '';
 
             if (clientId) {
-                const c = appState.clients.find(item => item.id === clientId);
+                const c = appState.clients.find(x => x.id === clientId);
                 if (!c) return;
-                document.getElementById('client-modal-title').textContent = 'Editar Cliente en Ruta';
+                document.getElementById('client-modal-title').textContent = 'Editar Cliente';
                 document.getElementById('client-edit-id').value = c.id;
-                document.getElementById('client-form-store').value = c.storeName;
+                document.getElementById('client-form-store').value = c.storeName || '';
                 document.getElementById('client-form-owner').value = c.ownerName || '';
-                document.getElementById('client-form-route').value = c.routeId;
+                document.getElementById('client-form-route').value = c.routeId || (appState.routes[0] ? appState.routes[0].id : '');
                 document.getElementById('client-form-phone').value = c.phone || '';
                 document.getElementById('client-form-address').value = c.address || '';
                 document.getElementById('client-form-status').value = c.status || 'Activo';
-                document.getElementById('client-form-lat').value = c.lat || '';
-                document.getElementById('client-form-lng').value = c.lng || '';
+                document.getElementById('client-form-lat').value = c.lat !== null && c.lat !== undefined ? c.lat : '';
+                document.getElementById('client-form-lng').value = c.lng !== null && c.lng !== undefined ? c.lng : '';
             } else {
                 document.getElementById('client-modal-title').textContent = 'Nuevo Cliente en Ruta';
-                document.getElementById('client-edit-id').value = '';
+                const currentMapRoute = document.getElementById('map-filter-route')?.value;
+                if (currentMapRoute && currentMapRoute !== 'ALL') {
+                    document.getElementById('client-form-route').value = currentMapRoute;
+                }
                 if (supervisorCoords) {
-                    document.getElementById('client-form-lat').value = supervisorCoords.lat;
-                    document.getElementById('client-form-lng').value = supervisorCoords.lng;
+                    document.getElementById('client-form-lat').value = supervisorCoords.lat.toFixed(6);
+                    document.getElementById('client-form-lng').value = supervisorCoords.lng.toFixed(6);
                 }
             }
 
+            const modal = document.getElementById('client-crud-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
@@ -2523,163 +2334,241 @@
 
         function captureGPSForClientForm() {
             if (!navigator.geolocation) {
-                showToast('GPS no disponible en este dispositivo', '⚠️');
+                showToast('GPS no disponible en este navegador', '⚠️');
                 return;
             }
-            showToast('Capturando coordenadas GPS...', '📡');
+            showToast('Capturando coordenadas GPS...', '🎯');
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    const lat = Number(pos.coords.latitude.toFixed(6));
-                    const lng = Number(pos.coords.longitude.toFixed(6));
-                    document.getElementById('client-form-lat').value = lat;
-                    document.getElementById('client-form-lng').value = lng;
-                    supervisorCoords = { lat, lng };
-                    updateSupervisorMapLayer(false);
-                    showToast('Coordenadas exactas capturadas', '📍');
+                    document.getElementById('client-form-lat').value = pos.coords.latitude.toFixed(6);
+                    document.getElementById('client-form-lng').value = pos.coords.longitude.toFixed(6);
+                    supervisorCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    showToast('Coordenadas GPS capturadas', '✅');
                 },
-                () => {
-                    // Fallback Mazatlán con ligera variación si no hay permiso GPS
-                    const lat = Number((MAZATLAN_CENTER[0] + (Math.random() - 0.5) * 0.002).toFixed(6));
-                    const lng = Number((MAZATLAN_CENTER[1] + (Math.random() - 0.5) * 0.002).toFixed(6));
-                    document.getElementById('client-form-lat').value = lat;
-                    document.getElementById('client-form-lng').value = lng;
-                    showToast('Coordenadas de referencia asignadas', '📍');
-                },
-                { enableHighAccuracy: true, timeout: 7000 }
+                () => showToast('No se pudo leer el GPS', '⚠️'),
+                { enableHighAccuracy: true, timeout: 10000 }
             );
         }
 
-        function saveClientForm(e) {
-            e.preventDefault();
+        function saveClientForm(event) {
+            event.preventDefault();
             const editId = document.getElementById('client-edit-id').value;
-            const latVal = document.getElementById('client-form-lat').value;
-            const lngVal = document.getElementById('client-form-lng').value;
+            const storeName = document.getElementById('client-form-store').value.trim();
+            const ownerName = document.getElementById('client-form-owner').value.trim();
+            const routeId = document.getElementById('client-form-route').value;
+            const phone = document.getElementById('client-form-phone').value.trim();
+            const address = document.getElementById('client-form-address').value.trim();
+            const status = document.getElementById('client-form-status').value;
+            const latRaw = document.getElementById('client-form-lat').value;
+            const lngRaw = document.getElementById('client-form-lng').value;
 
-            const clientData = {
-                id: editId || 'cli_' + Date.now(),
-                storeName: document.getElementById('client-form-store').value.trim(),
-                ownerName: document.getElementById('client-form-owner').value.trim(),
-                routeId: document.getElementById('client-form-route').value,
-                phone: document.getElementById('client-form-phone').value.trim(),
-                address: document.getElementById('client-form-address').value.trim(),
-                status: document.getElementById('client-form-status').value,
-                lat: latVal !== '' ? Number(latVal) : null,
-                lng: lngVal !== '' ? Number(lngVal) : null
-            };
+            const lat = latRaw !== '' && !isNaN(Number(latRaw)) ? Number(latRaw) : null;
+            const lng = lngRaw !== '' && !isNaN(Number(lngRaw)) ? Number(lngRaw) : null;
 
             if (editId) {
                 const idx = appState.clients.findIndex(c => c.id === editId);
-                if (idx !== -1) appState.clients[idx] = clientData;
+                if (idx !== -1) {
+                    appState.clients[idx] = {
+                        ...appState.clients[idx],
+                        storeName, ownerName, routeId, phone, address, status, lat, lng
+                    };
+                }
+                showToast('Cliente actualizado', '✅');
             } else {
-                appState.clients.unshift(clientData);
+                appState.clients.unshift({
+                    id: 'cli_' + Date.now(),
+                    storeName, ownerName, routeId, phone, address, status, lat, lng
+                });
+                showToast('Cliente agregado a la cartera', '✅');
             }
 
             saveState();
-            updateStoreDatalist();
             closeClientModal();
+            updateStoreDatalist();
             renderClientsAndMap();
-            showToast('Cliente guardado en cartera', '✅');
         }
 
-        function deleteClient(clientId) {
+        function deleteClientRecord(clientId) {
             appState.clients = appState.clients.filter(c => c.id !== clientId);
             saveState();
             updateStoreDatalist();
             renderClientsAndMap();
-            showToast('Cliente eliminado del directorio', '🗑️');
+            showToast('Cliente eliminado', '🗑️');
+        }
+
+        function toggleMapFullscreen(forceState = null) {
+            const wrapper = document.getElementById('map-wrapper');
+            const mapEl = document.getElementById('field-map');
+            const iconEl = document.getElementById('fullscreen-icon');
+            const textEl = document.getElementById('fullscreen-text');
+
+            isMapFullscreen = forceState !== null ? forceState : !isMapFullscreen;
+
+            if (isMapFullscreen) {
+                wrapper.classList.add('map-fullscreen');
+                mapEl.style.height = '100%';
+                iconEl.textContent = '🗗';
+                textEl.textContent = 'Salir (ESC)';
+            } else {
+                wrapper.classList.remove('map-fullscreen');
+                mapEl.style.height = '';
+                iconEl.textContent = '⛶';
+                textEl.textContent = 'Pantalla Completa';
+            }
+
+            setTimeout(() => {
+                if (fieldMap) fieldMap.invalidateSize();
+            }, 150);
+        }
+
+        // Descarga de mosaicos (tiles) de zona visible en Cache API para uso Offline
+        async function downloadOfflineMapTiles() {
+            initFieldMap();
+            if (!fieldMap) return;
+            if (!('caches' in window)) {
+                showToast('Tu navegador no soporta Cache API para mapas offline', '⚠️');
+                return;
+            }
+
+            const center = fieldMap.getCenter();
+            const baseZoom = Math.min(16, Math.max(13, fieldMap.getZoom()));
+            const zooms = [baseZoom - 1, baseZoom, baseZoom + 1].filter(z => z >= 11 && z <= 17);
+
+            const lat2tile = (lat, z) => Math.floor((1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * Math.pow(2, z));
+            const lon2tile = (lon, z) => Math.floor((lon + 180) / 360 * Math.pow(2, z));
+
+            const urls = [];
+            const subdomains = ['a', 'b', 'c'];
+
+            zooms.forEach(z => {
+                const cx = lon2tile(center.lng, z);
+                const cy = lat2tile(center.lat, z);
+                const radiusTiles = z === baseZoom ? 2 : 1;
+                for (let dx = -radiusTiles; dx <= radiusTiles; dx++) {
+                    for (let dy = -radiusTiles; dy <= radiusTiles; dy++) {
+                        const sub = subdomains[Math.abs(dx + dy + z) % subdomains.length];
+                        urls.push(`https://${sub}.tile.openstreetmap.org/${z}/${cx + dx}/${cy + dy}.png`);
+                    }
+                }
+            });
+
+            const box = document.getElementById('offline-download-box');
+            const bar = document.getElementById('offline-progress-bar');
+            const pctText = document.getElementById('offline-pct-text');
+            const statusText = document.getElementById('offline-status-text');
+            const readyBadge = document.getElementById('offline-ready-badge');
+
+            box.classList.remove('hidden');
+            bar.style.width = '0%';
+            pctText.textContent = '0%';
+            statusText.textContent = `Descargando ${urls.length} teselas de mapa...`;
+
+            const cache = await caches.open('autoventa-map-tiles-v1');
+            let completed = 0;
+
+            for (const url of urls) {
+                try {
+                    const resp = await fetch(url, { mode: 'cors' });
+                    if (resp && resp.ok) {
+                        await cache.put(url, resp);
+                    }
+                } catch (_) {
+                    // Continuar si un tile falla por red
+                }
+                completed++;
+                const pct = Math.round((completed / urls.length) * 100);
+                bar.style.width = `${pct}%`;
+                pctText.textContent = `${pct}%`;
+            }
+
+            statusText.textContent = 'Zona guardada en caché local para uso sin conexión.';
+            readyBadge.classList.remove('hidden');
+            showToast('Mapa de zona descargado para uso Offline', '📥');
+            setTimeout(() => box.classList.add('hidden'), 2800);
         }
 
         function exportClientsCSV() {
             if (!appState.clients.length) {
-                showToast('No hay clientes registrados para exportar', '⚠️');
+                showToast('No hay clientes para exportar', '⚠️');
                 return;
             }
-            const headers = ['Tienda', 'Encargado', 'Ruta', 'Vendedor', 'Telefono', 'Direccion', 'Estatus', 'Latitud', 'Longitud'];
-            const escapeCSV = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-
+            const headers = ['Tienda', 'Encargado', 'Ruta', 'Telefono', 'Direccion', 'Estatus', 'Latitud', 'Longitud'];
             const rows = appState.clients.map(c => {
                 const rObj = appState.routes.find(r => r.id === c.routeId);
                 return [
                     c.storeName,
-                    c.ownerName,
+                    c.ownerName || '',
                     rObj ? rObj.code : '',
-                    rObj ? rObj.seller : '',
-                    c.phone,
-                    c.address,
-                    c.status,
+                    c.phone || '',
+                    c.address || '',
+                    c.status || 'Activo',
                     c.lat ?? '',
                     c.lng ?? ''
-                ].map(escapeCSV).join(',');
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
             });
-
-            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(','), ...rows].join('\n');
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `Clientes_Ruta_${new Date().toISOString().split('T')[0]}.csv`;
+            a.download = `Clientes_${appState.branding.companyName.replace(/\s+/g, '_')}.csv`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast('Catálogo de clientes exportado', '📊');
-        }
-
-        function importClientsCSV(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const lines = e.target.result.split(/\r?\n/).filter(l => l.trim());
-                if (lines.length < 2) {
-                    showToast('El archivo CSV no contiene registros', '⚠️');
-                    return;
-                }
-                let importedCount = 0;
-                for (let i = 1; i < lines.length; i++) {
-                    const cols = lines[i].split(',').map(col => col.replace(/^"|"$/g, '').trim());
-                    if (!cols[0]) continue;
-                    const matchedRoute = appState.routes.find(r => r.code.toLowerCase() === (cols[2] || '').toLowerCase()) || appState.routes[0];
-                    appState.clients.unshift({
-                        id: 'cli_imp_' + Date.now() + '_' + i,
-                        storeName: cols[0],
-                        ownerName: cols[1] || '',
-                        routeId: matchedRoute.id,
-                        phone: cols[4] || '',
-                        address: cols[5] || '',
-                        status: cols[6] === 'Inactivo - Recuperación' ? 'Inactivo - Recuperación' : 'Activo',
-                        lat: cols[7] ? Number(cols[7]) : null,
-                        lng: cols[8] ? Number(cols[8]) : null
-                    });
-                    importedCount++;
-                }
-                saveState();
-                updateStoreDatalist();
-                renderClientsAndMap();
-                showToast(`${importedCount} clientes importados`, '✅');
-                event.target.value = '';
-            };
-            reader.readAsText(file);
+            showToast('Base de clientes exportada a CSV', '📊');
         }
 
         // =========================================================================
-        // PESTAÑA 4: ADMINISTRACIÓN Y CONFIGURACIÓN TOTAL
+        // PESTAÑA 5 (4 EN NAV): ADMINISTRACIÓN, LOGOTIPO, CSV Y JSON
         // =========================================================================
         function renderAdminTab() {
-            // Identidad y Logo
             document.getElementById('admin-company-name').value = appState.branding.companyName;
             document.getElementById('admin-company-subtitle').value = appState.branding.subtitle;
-            const logoVal = appState.branding.logoData || '';
-            document.getElementById('admin-logo-url').value = logoVal.startsWith('data:') ? '' : logoVal;
-            updateAdminLogoPreview(logoVal);
 
-            // Rutas
-            renderAdminRoutesTable();
+            // Sincronizar vista previa del logotipo en Admin
+            const logoInputUrl = document.getElementById('admin-logo-url');
+            const previewImg = document.getElementById('admin-logo-preview-img');
+            const previewInit = document.getElementById('admin-logo-preview-initial');
+            previewInit.textContent = (appState.branding.companyName || 'T').trim().charAt(0).toUpperCase();
+
+            if (appState.branding.logoData) {
+                previewImg.src = appState.branding.logoData;
+                previewImg.classList.remove('hidden');
+                previewInit.classList.add('hidden');
+                logoInputUrl.value = appState.branding.logoData.startsWith('data:') ? '' : appState.branding.logoData;
+            } else {
+                previewImg.src = '';
+                previewImg.classList.add('hidden');
+                previewInit.classList.remove('hidden');
+                logoInputUrl.value = '';
+            }
+
+            // Tabla Rutas
+            const routesTbody = document.getElementById('admin-routes-tbody');
+            routesTbody.innerHTML = '';
+            appState.routes.forEach((r, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-2">
+                        <input type="text" data-route-idx="${idx}" data-field="code" value="${escapeHtml(r.code)}" class="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-sm font-bold">
+                    </td>
+                    <td class="p-2">
+                        <input type="text" data-route-idx="${idx}" data-field="seller" value="${escapeHtml(r.seller)}" class="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-sm">
+                    </td>
+                    <td class="p-2 text-center">
+                        <button onclick="removeRouteRow(${idx})" title="Eliminar ruta" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-xs font-bold">✕</button>
+                    </td>
+                `;
+                routesTbody.appendChild(tr);
+            });
+
+            // Pesos
             document.getElementById('weight-b1').value = appState.weights.b1;
             document.getElementById('weight-b2').value = appState.weights.b2;
             document.getElementById('weight-b3').value = appState.weights.b3;
             document.getElementById('weight-b4').value = appState.weights.b4;
             validateWeightsUI();
 
-            // Umbrales y planes
+            // Umbrales
             document.getElementById('thresh-green').value = appState.thresholds.green;
             document.getElementById('thresh-yellow').value = appState.thresholds.yellow;
             document.getElementById('plan-text-green').value = appState.thresholds.planGreen;
@@ -2690,138 +2579,97 @@
             renderHistoryTable();
         }
 
-        let pendingLogoData = null;
-
-        function updateAdminLogoPreview(src) {
-            const imgEl = document.getElementById('admin-logo-preview-img');
-            const initEl = document.getElementById('admin-logo-preview-initial');
-            const initial = (document.getElementById('admin-company-name')?.value || appState.branding.companyName || 'T').trim().charAt(0).toUpperCase();
-            initEl.textContent = initial;
-
-            if (src) {
-                imgEl.src = src;
-                imgEl.classList.remove('hidden');
-                initEl.classList.add('hidden');
-            } else {
-                imgEl.src = '';
-                imgEl.classList.add('hidden');
-                initEl.classList.remove('hidden');
-            }
-        }
-
         function handleLogoFileUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
-
+            if (!file.type.startsWith('image/')) {
+                showToast('Selecciona un archivo de imagen válido', '⚠️');
+                return;
+            }
             const reader = new FileReader();
             reader.onload = (e) => {
-                // Redimensionar suavemente a máximo 240px para no saturar LocalStorage
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const maxDim = 240;
-                    let w = img.width;
-                    let h = img.height;
-                    if (w > maxDim || h > maxDim) {
-                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
-                    }
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
-                    pendingLogoData = canvas.toDataURL('image/png');
-                    document.getElementById('admin-logo-url').value = '';
-                    updateAdminLogoPreview(pendingLogoData);
-                    showToast('Imagen lista, presiona Guardar Identidad', '🖼️');
-                };
-                img.src = e.target.result;
+                appState.branding.logoData = e.target.result;
+                document.getElementById('admin-logo-url').value = '';
+                syncUIWithState();
+                renderAdminTab();
+                showToast('Logotipo cargado (guarda para confirmar)', '🖼️');
             };
             reader.readAsDataURL(file);
+            event.target.value = '';
         }
 
-        function previewLogoFromUrl(url) {
-            pendingLogoData = url.trim();
-            updateAdminLogoPreview(pendingLogoData);
+        function previewLogoFromUrl(urlVal) {
+            appState.branding.logoData = (urlVal || '').trim();
+            const previewImg = document.getElementById('admin-logo-preview-img');
+            const previewInit = document.getElementById('admin-logo-preview-initial');
+            if (appState.branding.logoData) {
+                previewImg.src = appState.branding.logoData;
+                previewImg.classList.remove('hidden');
+                previewInit.classList.add('hidden');
+            } else {
+                previewImg.src = '';
+                previewImg.classList.add('hidden');
+                previewInit.classList.remove('hidden');
+            }
         }
 
         function clearCustomLogo() {
-            pendingLogoData = '';
+            appState.branding.logoData = '';
             document.getElementById('admin-logo-url').value = '';
-            document.getElementById('admin-logo-file').value = '';
-            updateAdminLogoPreview('');
-            showToast('Logo restablecido a inicial', '🔄');
+            syncUIWithState();
+            renderAdminTab();
+            showToast('Se restauró la letra inicial como logo', '🔤');
         }
 
         function saveBranding() {
             const name = document.getElementById('admin-company-name').value.trim();
             const sub = document.getElementById('admin-company-subtitle').value.trim();
+            const urlField = document.getElementById('admin-logo-url').value.trim();
             if (!name) {
-                showToast('El nombre de la empresa no puede estar vacío', '⚠️');
+                showToast('El nombre de la empresa no puede ir vacío', '⚠️');
                 return;
             }
             appState.branding.companyName = name;
-            appState.branding.subtitle = sub;
-            if (pendingLogoData !== null) {
-                appState.branding.logoData = pendingLogoData;
-                pendingLogoData = null;
+            appState.branding.subtitle = sub || 'Auditoría de Servicio en Campo';
+            if (urlField) {
+                appState.branding.logoData = urlField;
             }
             saveState();
             syncUIWithState();
-            showToast('Identidad y logotipo guardados', '🏢');
-        }
-
-        function renderAdminRoutesTable() {
-            const tbody = document.getElementById('admin-routes-tbody');
-            tbody.innerHTML = '';
-            appState.routes.forEach((r, idx) => {
-                tbody.innerHTML += `
-                    <tr data-route-id="${r.id}">
-                        <td class="p-2">
-                            <input type="text" value="${r.code.replace(/"/g, '&quot;')}" class="route-code-input w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold">
-                        </td>
-                        <td class="p-2">
-                            <input type="text" value="${r.seller.replace(/"/g, '&quot;')}" class="route-seller-input w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm">
-                        </td>
-                        <td class="p-2 text-center">
-                            <button type="button" onclick="removeRouteRow(${idx})" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg font-bold text-xs" title="Eliminar ruta">
-                                🗑️
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            });
+            renderAdminTab();
+            showToast('Identidad y logotipo actualizados', '🏢');
         }
 
         function addRouteRow() {
             const nextNum = appState.routes.length + 1;
             appState.routes.push({
-                id: 'r_' + Date.now(),
+                id: 'r_' + Date.now() + '_' + nextNum,
                 code: `Ruta ${nextNum}`,
                 seller: `Vendedor ${nextNum}`
             });
-            renderAdminRoutesTable();
+            renderAdminTab();
         }
 
-        function removeRouteRow(index) {
+        function removeRouteRow(idx) {
             if (appState.routes.length <= 1) {
                 showToast('Debe existir al menos una ruta activa', '⚠️');
                 return;
             }
-            appState.routes.splice(index, 1);
-            renderAdminRoutesTable();
+            appState.routes.splice(idx, 1);
+            renderAdminTab();
         }
 
         function saveRoutes() {
-            const rows = document.querySelectorAll('#admin-routes-tbody tr');
-            const updatedRoutes = [];
-            rows.forEach(tr => {
-                const id = tr.getAttribute('data-route-id');
-                const code = tr.querySelector('.route-code-input').value.trim() || 'Ruta Sin Nombre';
-                const seller = tr.querySelector('.route-seller-input').value.trim() || 'Vendedor Asignado';
-                updatedRoutes.push({ id, code, seller });
+            const inputs = document.querySelectorAll('#admin-routes-tbody input');
+            const updated = [...appState.routes];
+            inputs.forEach(inp => {
+                const idx = Number(inp.dataset.routeIdx);
+                const field = inp.dataset.field;
+                if (updated[idx]) {
+                    updated[idx][field] = inp.value.trim() || (field === 'code' ? `Ruta ${idx + 1}` : `Vendedor ${idx + 1}`);
+                }
             });
-            appState.routes = updatedRoutes;
+            appState.routes = updated;
             saveState();
             syncUIWithState();
             showToast('Catálogo de rutas y vendedores guardado', '🚚');
@@ -2834,23 +2682,26 @@
             const b4 = Number(document.getElementById('weight-b4').value) || 0;
             const sum = b1 + b2 + b3 + b4;
 
-            const banner = document.getElementById('weight-sum-banner');
-            const valSpan = document.getElementById('weight-sum-value');
-            const saveBtn = document.getElementById('btn-save-weights');
+            const sumEl = document.getElementById('weight-sum-value');
+            const bannerEl = document.getElementById('weight-sum-banner');
+            const btnSave = document.getElementById('btn-save-weights');
 
-            valSpan.textContent = `${sum}%`;
+            sumEl.textContent = `${sum}%`;
             if (sum === 100) {
-                banner.className = 'mt-4 p-3 rounded-xl flex items-center justify-between font-bold text-sm bg-emerald-100 text-emerald-800';
-                saveBtn.disabled = false;
+                bannerEl.className = 'mt-4 p-3 rounded-xl flex items-center justify-between font-bold text-sm bg-emerald-50 text-emerald-800 border border-emerald-200';
+                btnSave.disabled = false;
             } else {
-                banner.className = 'mt-4 p-3 rounded-xl flex items-center justify-between font-bold text-sm bg-rose-100 text-rose-800';
-                saveBtn.disabled = true;
+                bannerEl.className = 'mt-4 p-3 rounded-xl flex items-center justify-between font-bold text-sm bg-rose-50 text-rose-800 border border-rose-200';
+                btnSave.disabled = true;
             }
             return sum === 100;
         }
 
         function saveWeights() {
-            if (!validateWeightsUI()) return;
+            if (!validateWeightsUI()) {
+                showToast('Los 4 bloques deben sumar exactamente 100%', '⚠️');
+                return;
+            }
             appState.weights = {
                 b1: Number(document.getElementById('weight-b1').value),
                 b2: Number(document.getElementById('weight-b2').value),
@@ -2859,28 +2710,36 @@
             };
             saveState();
             syncUIWithState();
-            showToast('Ponderaciones actualizadas al 100%', '⚖️');
+            showToast('Ponderaciones guardadas (100%)', '⚖️');
         }
 
         function recalculateHistoricalAudits() {
             if (!validateWeightsUI()) {
-                showToast('Los pesos deben sumar 100% antes de recalcular', '⚠️');
+                showToast('Primero ajusta los pesos a 100%', '⚠️');
                 return;
             }
-            saveWeights();
-            appState.audits.forEach(audit => {
-                audit.scores = calculateAuditScores(audit.answers, appState.weights);
-            });
+            const newWeights = {
+                b1: Number(document.getElementById('weight-b1').value),
+                b2: Number(document.getElementById('weight-b2').value),
+                b3: Number(document.getElementById('weight-b3').value),
+                b4: Number(document.getElementById('weight-b4').value)
+            };
+            appState.weights = newWeights;
+            appState.audits = appState.audits.map(a => ({
+                ...a,
+                scores: calculateAuditScores(a.answers, newWeights)
+            }));
             saveState();
+            syncUIWithState();
             renderHistoryTable();
-            showToast(`${appState.audits.length} auditorías recalculadas`, '🔄');
+            showToast(`Se recalcularon ${appState.audits.length} auditorías históricas`, '🔄');
         }
 
         function saveThresholds() {
             const g = Number(document.getElementById('thresh-green').value);
             const y = Number(document.getElementById('thresh-yellow').value);
-            if (y >= g) {
-                showToast('El umbral Amarillo debe ser menor que el Verde', '⚠️');
+            if (!g || !y || y >= g || g > 100) {
+                showToast('Verifica los cortes: Amarillo debe ser menor que Verde (máx 100)', '⚠️');
                 return;
             }
             appState.thresholds = {
@@ -2891,57 +2750,51 @@
                 planRed: document.getElementById('plan-text-red').value.trim()
             };
             saveState();
-            showToast('Parámetros de semáforo guardados', '🚦');
+            showToast('Umbrales y planes de acción guardados', '🚦');
         }
 
         function renderHistoryTable() {
-            const query = (document.getElementById('history-search').value || '').toLowerCase();
+            const query = (document.getElementById('history-search')?.value || '').trim().toLowerCase();
             const tbody = document.getElementById('history-table-body');
             tbody.innerHTML = '';
 
-            const filtered = appState.audits.filter(a =>
-                a.storeName.toLowerCase().includes(query) ||
-                a.routeCode.toLowerCase().includes(query) ||
-                a.sellerName.toLowerCase().includes(query)
-            );
+            const list = appState.audits.filter(a => {
+                if (!query) return true;
+                return (
+                    a.storeName.toLowerCase().includes(query) ||
+                    a.routeCode.toLowerCase().includes(query) ||
+                    a.sellerName.toLowerCase().includes(query) ||
+                    (a.comment || '').toLowerCase().includes(query)
+                );
+            });
 
-            document.getElementById('history-count-label').textContent = `${filtered.length} registros encontrados`;
+            document.getElementById('history-count-label').textContent = `${list.length} registros encontrados`;
 
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">No hay auditorías registradas con ese criterio.</td></tr>`;
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400 text-sm">No hay auditorías que coincidan.</td></tr>';
                 return;
             }
 
-            filtered.forEach(a => {
-                const tl = getTrafficLightInfo(a.scores.total);
-                tbody.innerHTML += `
-                    <tr class="hover:bg-slate-50">
-                        <td class="py-2.5 px-3 whitespace-nowrap text-xs text-slate-600">${a.dateStr}</td>
-                        <td class="py-2.5 px-3">
-                            <div class="font-bold text-slate-800 text-xs">${a.routeCode}</div>
-                            <div class="text-[11px] text-slate-500">${a.sellerName}</div>
-                        </td>
-                        <td class="py-2.5 px-3 font-semibold text-slate-800">${a.storeName}</td>
-                        <td class="py-2.5 px-3">
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.clientStatus === 'Activo' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
-                                ${a.clientStatus}
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3 text-center">
-                            <span class="px-2 py-0.5 rounded-full text-xs font-extrabold ${tl.badgeClass}">${a.scores.total}</span>
-                        </td>
-                        <td class="py-2.5 px-3 text-xs text-slate-600 max-w-xs truncate" title="${a.comment || ''}">
-                            ${a.comment || '—'}
-                        </td>
-                        <td class="py-2.5 px-3 text-center">
-                            <button onclick="deleteAudit('${a.id}')" class="text-rose-500 hover:text-rose-700 font-bold text-xs p-1">✕</button>
-                        </td>
-                    </tr>
+            list.forEach(a => {
+                const sem = getSemaforoInfo(a.scores.total);
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 whitespace-nowrap text-xs text-slate-600">${a.displayDate}</td>
+                    <td class="py-2.5 px-3"><span class="font-bold text-slate-800">${escapeHtml(a.routeCode)}</span> <span class="text-xs text-slate-500">(${escapeHtml(a.sellerName)})</span></td>
+                    <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(a.storeName)}</td>
+                    <td class="py-2.5 px-3 text-xs">${a.clientStatus === 'Activo' ? '<span class="text-emerald-700 font-bold">Activo</span>' : '<span class="text-rose-700 font-bold">Inactivo</span>'}</td>
+                    <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-extrabold ${sem.badgeClass}">${a.scores.total}</span></td>
+                    <td class="py-2.5 px-3 text-xs text-slate-600 max-w-xs truncate" title="${escapeHtml(a.comment || '')}">${escapeHtml(a.comment || '—')}</td>
+                    <td class="py-2.5 px-3 text-center">
+                        <button onclick="deleteAuditRecord('${a.id}')" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg text-xs font-bold">🗑️</button>
+                    </td>
                 `;
+                tbody.appendChild(tr);
             });
         }
 
-        function deleteAudit(id) {
+        function deleteAuditRecord(id) {
             appState.audits = appState.audits.filter(a => a.id !== id);
             saveState();
             renderHistoryTable();
@@ -2956,66 +2809,55 @@
                 showToast('No hay auditorías para exportar', '⚠️');
                 return;
             }
-
             const headers = [
-                'Empresa', 'Subtitulo/CEDIS', 'Fecha', 'Ruta', 'Vendedor', 'Tienda', 'Estatus Cliente',
-                'Calificacion Final', 'Bloque 1 Portafolio (%)', 'Bloque 2 Disciplina (%)',
-                'Bloque 3 Ejecucion (%)', 'Bloque 4 Servicio (%)',
-                'P1 Variedad', 'P2 Empuje', 'P3 Puntualidad', 'P4 Visita Frio',
-                'P5 Producto Visible', 'P6 Enfriador', 'P7 PEPS', 'P8 POP/Precios',
-                'P9 Nota/Cobro', 'P10 Estrellas', 'Necesidad del Cliente'
+                'Empresa', 'CEDIS_Subtitulo', 'Fecha_Hora', 'Ruta', 'Vendedor',
+                'Tienda', 'Estatus_Cliente', 'Bloque1_Portafolio', 'Bloque2_Disciplina',
+                'Bloque3_Ejecucion', 'Bloque4_Servicio', 'Calificacion_Final',
+                'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10_Estrellas',
+                'Necesidad_Cliente'
             ];
-
-            const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
             const rows = appState.audits.map(a => [
                 appState.branding.companyName,
                 appState.branding.subtitle,
-                a.dateStr,
+                a.displayDate,
                 a.routeCode,
                 a.sellerName,
                 a.storeName,
                 a.clientStatus,
-                a.scores.total,
                 a.scores.b1,
                 a.scores.b2,
                 a.scores.b3,
                 a.scores.b4,
-                a.answers.p1,
-                a.answers.p2,
-                a.answers.p3,
-                a.answers.p4,
-                a.answers.p5,
-                a.answers.p6,
-                a.answers.p7,
-                a.answers.p8,
-                a.answers.p9,
-                a.answers.p10,
-                a.comment
-            ].map(escapeCSV).join(','));
+                a.scores.total,
+                a.answers.p1, a.answers.p2, a.answers.p3, a.answers.p4, a.answers.p5,
+                a.answers.p6, a.answers.p7, a.answers.p8, a.answers.p9, a.answers.p10,
+                a.comment || ''
+            ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','));
 
-            // BOM UTF-8 para acentos en Excel
-            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(','), ...rows].join('\n');
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            const cleanCompany = appState.branding.companyName.replace(/[^a-z0-9]/gi, '_');
-            link.href = url;
-            link.download = `Reporte_Auditoria_${cleanCompany}_${new Date().toISOString().split('T')[0]}.csv`;
-            link.click();
+            const a = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `Auditoria_${appState.branding.companyName.replace(/\s+/g, '_')}_${dateTag}.csv`;
+            a.click();
             URL.revokeObjectURL(url);
-            showToast('Reporte CSV descargado', '📊');
+            showToast('Reporte CSV descargado para Excel', '📊');
         }
 
         function exportJSON() {
-            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const dataStr = JSON.stringify(appState, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `Respaldo_Auditoria_${new Date().toISOString().split('T')[0]}.json`;
-            link.click();
+            const a = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `Respaldo_${appState.branding.companyName.replace(/\s+/g, '_')}_${dateTag}.json`;
+            a.click();
             URL.revokeObjectURL(url);
-            showToast('Respaldo JSON generado', '💾');
+            showToast('Respaldo JSON exportado', '⬇️');
         }
 
         function importJSON(event) {
@@ -3024,19 +2866,25 @@
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {
-                    const imported = JSON.parse(e.target.result);
-                    if (!imported.routes || !imported.audits) throw new Error('Formato inválido');
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || !Array.isArray(parsed.routes) || !Array.isArray(parsed.audits)) {
+                        showToast('Archivo JSON no válido', '❌');
+                        return;
+                    }
                     appState = {
                         ...DEFAULT_STATE,
-                        ...imported,
-                        clients: Array.isArray(imported.clients) ? imported.clients : []
+                        ...parsed,
+                        branding: { ...DEFAULT_STATE.branding, ...(parsed.branding || {}) },
+                        weights: { ...DEFAULT_STATE.weights, ...(parsed.weights || {}) },
+                        thresholds: { ...DEFAULT_STATE.thresholds, ...(parsed.thresholds || {}) },
+                        clients: Array.isArray(parsed.clients) ? parsed.clients : []
                     };
                     saveState();
                     syncUIWithState();
                     renderAdminTab();
-                    showToast('Respaldo restaurado con éxito', '✅');
+                    showToast('Respaldo restaurado correctamente', '✅');
                 } catch (err) {
-                    showToast('Archivo JSON inválido o dañado', '❌');
+                    showToast('Error al leer el archivo JSON', '❌');
                 }
                 event.target.value = '';
             };
@@ -3044,116 +2892,148 @@
         }
 
         // =========================================================================
-        // UTILIDADES: TOAST Y DATOS DEMO PARA PRUEBAS RÁPIDAS
+        // DATOS DEMOSTRACIÓN OPCIONALES
         // =========================================================================
-        function showToast(msg, icon = '✅') {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-msg').textContent = msg;
-            document.getElementById('toast-icon').textContent = icon;
-            toast.classList.remove('hidden');
-            toast.classList.add('flex');
-            clearTimeout(window.toastTimer);
-            window.toastTimer = setTimeout(() => {
-                toast.classList.add('hidden');
-                toast.classList.remove('flex');
-            }, 3000);
+        function loadDemoDataPrompt() {
+            showResultModal({
+                icon: '🧪',
+                title: 'Cargar Datos de Demostración',
+                subtitle: 'Se agregarán clientes geolocalizados en Mazatlán y auditorías de ejemplo para probar Dashboard, Semáforo y Mapa.',
+                scoreText: 'Modo Demo',
+                scoreBoxClass: 'bg-amber-50 border-amber-300 text-amber-900',
+                detailHtml: 'Tus configuraciones actuales se conservarán y se sumarán registros de prueba.',
+                actions: [
+                    { label: 'Cancelar', className: 'px-4 py-2.5 bg-slate-200 text-slate-800 font-bold rounded-xl text-sm', onClick: closeResultModal },
+                    { label: 'Cargar Demo', className: 'px-4 py-2.5 bg-amber-500 text-slate-950 font-extrabold rounded-xl text-sm', onClick: injectDemoData }
+                ]
+            });
         }
 
-        function loadDemoDataPrompt() {
-            document.getElementById('modal-icon').textContent = '🧪';
-            document.getElementById('modal-icon').className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl bg-amber-100 text-amber-800';
-            document.getElementById('modal-title').textContent = 'Cargar Datos de Demostración';
-            document.getElementById('modal-subtitle').textContent = 'Simulación de 24 auditorías y clientes geolocalizados';
-            document.getElementById('modal-score-box').textContent = '24 Tiendas GPS';
-            document.getElementById('modal-score-box').className = 'py-2 px-4 rounded-2xl border border-slate-200 bg-slate-50 font-extrabold text-2xl text-slate-800';
-            document.getElementById('modal-detail').textContent = 'Esto agregará clientes geolocalizados en Mazatlán (incluyendo tiendas dentro de un radio de 200 metros) y auditorías para explorar el Mapa, Dashboard y Planes de Acción.';
-            document.getElementById('modal-actions').innerHTML = `
-                <button onclick="closeModal()" class="w-1/2 py-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-sm">Cancelar</button>
-                <button onclick="generateDemoData()" class="w-1/2 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm">Cargar Demo</button>
-            `;
+        function injectDemoData() {
+            closeResultModal();
+            const sampleStores = [
+                { name: 'Abarrotes El Faro', owner: 'Don Luis', phone: '6691102233', address: 'Av. del Mar 410, Centro', status: 'Activo', lat: 23.2445, lng: -106.4220 },
+                { name: 'Mini Súper La Marina', owner: 'Sra. Martha', phone: '6692213344', address: 'Calle Carnaval 118, Centro', status: 'Activo', lat: 23.2015, lng: -106.4235 },
+                { name: 'Tienda Doña Lupita', owner: 'Lupita Rojas', phone: '6693324455', address: 'Av. Ejército Mexicano 890', status: 'Inactivo - Recuperación', lat: 23.2280, lng: -106.4050 },
+                { name: 'Miscelánea El Pacífico', owner: 'Carlos Vega', phone: '6694435566', address: 'Av. Camarón Sábalo 215', status: 'Activo', lat: 23.2494, lng: -106.4111 },
+                { name: 'Depósito La Ola', owner: 'Roberto Solís', phone: '6695546677', address: 'Col. Francisco Villa 502', status: 'Activo', lat: 23.2580, lng: -106.4180 },
+                { name: 'Abarrotes San José', owner: 'Ana Beltrán', phone: '6696657788', address: 'Fracc. Alameda 309', status: 'Inactivo - Recuperación', lat: 23.2390, lng: -106.3980 }
+            ];
+
+            sampleStores.forEach((st, idx) => {
+                const routeObj = appState.routes[idx % appState.routes.length];
+                const clientId = 'demo_cli_' + idx;
+                if (!appState.clients.some(c => c.storeName === st.name)) {
+                    appState.clients.push({
+                        id: clientId,
+                        storeName: st.name,
+                        ownerName: st.owner,
+                        routeId: routeObj.id,
+                        phone: st.phone,
+                        address: st.address,
+                        status: st.status,
+                        lat: st.lat,
+                        lng: st.lng
+                    });
+                }
+            });
+
+            const patterns = [
+                { p1: '100', p2: '100', p3: '100', p4: '100', p5: '100', p6: '100', p7: '100', p8: '100', p9: '100', p10: '5', comment: 'Excelente exhibición y rotación en enfriador.' },
+                { p1: '100', p2: '50', p3: '100', p4: '100', p5: '100', p6: '100', p7: '50', p8: '0', p9: '100', p10: '4', comment: 'Falta colocar cenefa de precios actualizada.' },
+                { p1: '0', p2: '0', p3: '50', p4: '0', p5: '100', p6: '0', p7: '0', p8: '0', p9: '100', p10: '2', comment: 'Cliente inactivo pide visita y limpieza de equipo.' },
+                { p1: '100', p2: '100', p3: '50', p4: '100', p5: '100', p6: 'NA', p7: '100', p8: '100', p9: '100', p10: '5', comment: 'Solicita más sabor mandarina en presentación mediana.' }
+            ];
+
+            const now = new Date();
+            for (let i = 0; i < 12; i++) {
+                const routeObj = appState.routes[i % appState.routes.length];
+                const st = sampleStores[i % sampleStores.length];
+                const pat = patterns[i % patterns.length];
+                const scores = calculateAuditScores(pat, appState.weights);
+                const d = new Date(now.getTime() - i * 86400000);
+
+                appState.audits.push({
+                    id: 'demo_aud_' + Date.now() + '_' + i,
+                    timestamp: d.toISOString(),
+                    dateStr: d.toISOString().slice(0, 10),
+                    displayDate: d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' 10:30',
+                    routeId: routeObj.id,
+                    routeCode: routeObj.code,
+                    sellerName: routeObj.seller,
+                    clientId: 'demo_cli_' + (i % sampleStores.length),
+                    storeName: st.name,
+                    clientStatus: st.status,
+                    answers: pat,
+                    scores,
+                    comment: pat.comment
+                });
+            }
+
+            saveState();
+            syncUIWithState();
+            showToast('Datos demo cargados con éxito', '🧪');
+            switchTab('dashboard');
+        }
+
+        // =========================================================================
+        // UTILIDADES UI (MODAL, TOAST, ESCAPE HTML)
+        // =========================================================================
+        function showResultModal({ icon, title, subtitle, scoreText, scoreBoxClass, detailHtml, actions = null }) {
+            document.getElementById('modal-icon').textContent = icon;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-subtitle').textContent = subtitle;
+            const scoreBox = document.getElementById('modal-score-box');
+            scoreBox.textContent = scoreText;
+            scoreBox.className = `py-3 px-4 rounded-2xl border font-extrabold text-2xl ${scoreBoxClass}`;
+            document.getElementById('modal-detail').innerHTML = detailHtml;
+
+            const actionsEl = document.getElementById('modal-actions');
+            actionsEl.innerHTML = '';
+            const btnList = actions || [
+                { label: 'Continuar', className: 'w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm', onClick: closeResultModal }
+            ];
+            btnList.forEach(act => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = act.className;
+                b.textContent = act.label;
+                b.onclick = act.onClick;
+                actionsEl.appendChild(b);
+            });
+
             const modal = document.getElementById('custom-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
 
-        function generateDemoData() {
-            const stores = [
-                { name: 'Abarrotes El Sol', owner: 'Don Carlos Ruiz', addr: 'Av. del Mar #110, Mazatlán', dLat: 0.0006, dLng: 0.0005 },
-                { name: 'Mini Súper La Palma', owner: 'Sra. Martha López', addr: 'Calle Carnaval #204, Centro', dLat: -0.0008, dLng: 0.0007 },
-                { name: 'Tienda Don Pepe', owner: 'José Luis Osuna', addr: 'Av. Gabriel Leyva #512', dLat: 0.0011, dLng: -0.0009 },
-                { name: 'Miscelánea Lupita', owner: 'Guadalupe TIRADO', addr: 'Col. Juárez Calle 2da #45', dLat: -0.0012, dLng: -0.0006 },
-                { name: 'Abarrotes Sinaloa', owner: 'Pedro Quintero', addr: 'Av. Ejército Mexicano #801', dLat: 0.0035, dLng: 0.0028 },
-                { name: 'Súper del Puerto', owner: 'Ana Sofía Beltrán', addr: 'Blvd. Emilio Barragán #330', dLat: -0.0042, dLng: 0.0031 },
-                { name: 'Comercial Mazatlán', owner: 'Roberto Lizárraga', addr: 'Av. Rafael Buelna #910', dLat: 0.0055, dLng: -0.0045 },
-                { name: 'Cremería San José', owner: 'Héctor Valdez', addr: 'Col. Sánchez Celis #120', dLat: -0.0060, dLng: -0.0038 },
-                { name: 'Depósito La Estrella', owner: 'Miguel Ángel Soto', addr: 'Av. Insurgentes #440', dLat: 0.0072, dLng: 0.0051 },
-                { name: 'Abarrotes El Pacífico', owner: 'Teresa Mendoza', addr: 'Calle Ángel Flores #615', dLat: -0.0025, dLng: 0.0062 },
-                { name: 'Tienda Las Palmas', owner: 'Fernando Zazueta', addr: 'Av. Camarón Sábalo #210', dLat: 0.0085, dLng: -0.0070 },
-                { name: 'Mini Súper Express', owner: 'Claudia Barraza', addr: 'Av. Juan Carrasco #705', dLat: -0.0051, dLng: 0.0074 }
-            ];
-            const comments = [
-                'Requiere cenefas de precios actualizadas en enfriador.',
-                'Quiere probar presentación familiar de 2L para fin de semana.',
-                'El vendedor llega muy tarde los jueves, a veces ya cerró.',
-                'Excelente servicio, siempre deja todo bien acomodado.',
-                'Falta surtido de sabores variados, solo trae el tradicional.',
-                'Enfriador con producto de la competencia en la parte baja.'
-            ];
+        function closeResultModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
 
-            const profiles = [
-                { p1: '100', p2: '100', p3: '100', p4: '100', p5: '100', p6: '100', p7: '100', p8: '100', p9: '100', p10: '5' }, // Verde
-                { p1: '0',   p2: '50',  p3: '100', p4: '100', p5: '100', p6: '100', p7: '50',  p8: '100', p9: '100', p10: '4' }, // Amarillo
-                { p1: '0',   p2: '0',   p3: '50',  p4: '0',   p5: '100', p6: '0',   p7: '0',   p8: '0',   p9: '100', p10: '3' }  // Rojo
-            ];
+        let toastTimer = null;
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-icon').textContent = icon;
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2800);
+        }
 
-            const today = new Date().toISOString().split('T')[0];
-            supervisorCoords = { lat: MAZATLAN_CENTER[0], lng: MAZATLAN_CENTER[1] };
-
-            for (let i = 0; i < 24; i++) {
-                const route = appState.routes[i % appState.routes.length];
-                const st = stores[i % stores.length];
-                const storeTitle = `${st.name} #${i + 1}`;
-                const profIdx = (i % appState.routes.length) < 3 ? 0 : ((i % appState.routes.length) < 6 ? 1 : 2);
-                const ans = { ...profiles[profIdx] };
-                const scores = calculateAuditScores(ans);
-                const isInactive = profIdx === 2 && i % 2 === 0;
-                const statusStr = isInactive ? 'Inactivo - Recuperación' : 'Activo';
-
-                const clientObj = {
-                    id: 'cli_demo_' + i,
-                    storeName: storeTitle,
-                    ownerName: st.owner,
-                    routeId: route.id,
-                    phone: `669${1000000 + i * 1357}`,
-                    address: st.addr,
-                    status: statusStr,
-                    lat: Number((MAZATLAN_CENTER[0] + st.dLat * (i < 12 ? 1 : 1.4)).toFixed(6)),
-                    lng: Number((MAZATLAN_CENTER[1] + st.dLng * (i < 12 ? 1 : 1.4)).toFixed(6))
-                };
-                appState.clients.unshift(clientObj);
-
-                appState.audits.unshift({
-                    id: 'demo_' + Date.now() + '_' + i,
-                    clientId: clientObj.id,
-                    timestamp: new Date().toISOString(),
-                    dateStr: today,
-                    routeId: route.id,
-                    routeCode: route.code,
-                    sellerName: route.seller,
-                    storeName: storeTitle,
-                    clientStatus: statusStr,
-                    answers: ans,
-                    scores,
-                    comment: comments[i % comments.length]
-                });
-            }
-
-            saveState();
-            updateStoreDatalist();
-            closeModal();
-            switchTab('mapa');
-            updateSupervisorMapLayer(true);
-            showToast('24 clientes y auditorías demo cargados', '🚀');
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
     </script>
 </body>
