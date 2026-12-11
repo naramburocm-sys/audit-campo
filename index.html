@@ -671,7 +671,12 @@
 
                 <!-- BUSCADOR Y CARGA/EXPORTACIÓN DE BASE DE CLIENTES -->
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
-                    <input type="text" id="client-search-input" oninput="renderClientsAndMap()" placeholder="🔎 Buscar tienda para enfocar en el mapa..." class="w-full sm:w-80 h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-slate-50 focus:bg-white">
+                    <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                        <select id="client-quick-select" onchange="onQuickClientSelect(this.value)" class="w-full sm:w-64 h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-white">
+                            <option value="">Selecciona un cliente...</option>
+                        </select>
+                        <input type="text" id="client-search-input" oninput="renderClientsAndMap()" placeholder="🔎 Buscar tienda para enfocar en el mapa..." class="w-full sm:w-72 h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-slate-50 focus:bg-white">
+                    </div>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="exportClientsCSV()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
                             📊 Exportar CSV
@@ -1130,7 +1135,7 @@
                     const workbook = XLSX.read(data, { type: 'array' });
                     let insertedCount = 0;
                     let updatedCount = 0;
-                    let newRoutesCreated = 0;
+                    const importedRoutesMap = new Map();
 
                     // Función auxiliar para detectar columnas sin importar mayúsculas o acentos
                     const normalizeKey = (k) => String(k || '').toLowerCase()
@@ -1147,20 +1152,92 @@
                         return '';
                     };
 
+                    const parseCoordNumber = (val) => {
+                        if (val === null || val === undefined || val === '') return null;
+                        const clean = String(val).trim().replace(',', '.');
+                        const num = Number(clean);
+                        return !isNaN(num) && isFinite(num) ? num : null;
+                    };
+
+                    const detectLatLngFromRow = (rowObj, matrixRow) => {
+                        const keys = Object.keys(rowObj);
+                        let latKey = keys.find(k => /\b(lat|latitud|latitude|y)\b/.test(normalizeKey(k)) || normalizeKey(k).includes('lat'));
+                        let lngKey = keys.find(k => /\b(lng|lon|long|longitud|longitude|x)\b/.test(normalizeKey(k)) || normalizeKey(k).includes('lng') || normalizeKey(k).includes('lon'));
+
+                        let latVal = latKey ? parseCoordNumber(rowObj[latKey]) : null;
+                        let lngVal = lngKey ? parseCoordNumber(rowObj[lngKey]) : null;
+
+                        // Respaldo automático por rango geográfico en columnas numéricas del renglón
+                        if (latVal === null || lngVal === null) {
+                            const numericCandidates = Object.values(rowObj)
+                                .map(v => parseCoordNumber(v))
+                                .filter(n => n !== null && Math.abs(n) > 0 && Math.abs(n) <= 180);
+
+                            if (latVal === null) {
+                                const candLat = numericCandidates.find(n => Math.abs(n) <= 90 && Math.abs(n) < 70);
+                                if (candLat !== undefined) latVal = candLat;
+                            }
+                            if (lngVal === null) {
+                                const candLng = numericCandidates.find(n => Math.abs(n) >= 70 && Math.abs(n) <= 180);
+                                if (candLng !== undefined) lngVal = candLng;
+                            }
+                        }
+
+                        // Respaldo en columnas I (8) y J (9) si aún faltan coordenadas
+                        if ((latVal === null || lngVal === null) && Array.isArray(matrixRow)) {
+                            const cI = parseCoordNumber(matrixRow[8]);
+                            const cJ = parseCoordNumber(matrixRow[9]);
+                            if (latVal === null && cI !== null) latVal = cI;
+                            if (lngVal === null && cJ !== null) lngVal = cJ;
+                        }
+
+                        // Si latitud y longitud vienen invertidas (ej. lng en [-180,-70] y lat en [-90,90])
+                        if (latVal !== null && lngVal !== null && Math.abs(latVal) > 90 && Math.abs(lngVal) <= 90) {
+                            const temp = latVal;
+                            latVal = lngVal;
+                            lngVal = temp;
+                        }
+
+                        return { lat: latVal, lng: lngVal };
+                    };
+
+                    const ensureImportedRoute = (routeRaw, sellerRaw) => {
+                        const cleanLabel = String(routeRaw || 'Ruta 1').trim();
+                        const formattedCode = /^\d+$/.test(cleanLabel) ? `Ruta ${cleanLabel}` : cleanLabel;
+                        const key = formattedCode.toLowerCase();
+
+                        if (!importedRoutesMap.has(key)) {
+                            const previousMatching = appState.routes.find(r => r.code.trim().toLowerCase() === key);
+                            importedRoutesMap.set(key, {
+                                id: previousMatching ? previousMatching.id : `r_imp_${importedRoutesMap.size + 1}_${key.replace(/[^a-z0-9]/g, '')}`,
+                                code: formattedCode,
+                                seller: sellerRaw || (previousMatching ? previousMatching.seller : `Vendedor ${formattedCode}`)
+                            });
+                        } else if (sellerRaw) {
+                            importedRoutesMap.get(key).seller = sellerRaw;
+                        }
+                        return importedRoutesMap.get(key);
+                    };
+
+                    const parsedEntries = [];
+                    let totalRowsRead = 0;
+
                     // Recorrer todas las hojas del libro Excel (por si vienen separadas por ruta)
                     workbook.SheetNames.forEach(sheetName => {
                         const sheet = workbook.Sheets[sheetName];
                         const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-                        // Matriz cruda por posición de columna (Columna I = índice 8, Columna J = índice 9)
                         const rawMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-                        const headerRow = rawMatrix[0] || [];
-                        const colIIsLat = !/lon|lng|long|x/i.test(String(headerRow[8] || ''));
 
                         if (!rows.length) return;
 
                         rows.forEach((row, idx) => {
-                            const storeName = findField(row, ['tienda', 'cliente', 'negocio', 'nombre', 'razon', 'establecimiento']);
-                            if (!storeName) return;
+                            totalRowsRead++;
+                            const storeName = findField(row, ['tienda', 'cliente', 'negocio', 'nombre', 'razon', 'establecimiento', 'desc', 'descripcion']);
+                            const fallbackName = !storeName
+                                ? Object.values(row).find(v => typeof v === 'string' && v.trim().length > 1 && !/^-?\d+(\.\d+)?$/.test(v.trim()))
+                                : '';
+                            const finalStoreName = (storeName || fallbackName || '').trim();
+                            if (!finalStoreName) return;
 
                             const ownerName = findField(row, ['encargado', 'dueno', 'contacto', 'propietario']);
                             let routeRaw = findField(row, ['ruta', 'route', 'zona']);
@@ -1171,95 +1248,57 @@
                             const statusRaw = findField(row, ['estatus', 'estado', 'status', 'situacion']);
                             const sellerRaw = findField(row, ['vendedor', 'preventa', 'chofer', 'agente']);
 
-                            // Leer explícitamente columnas I (índice 8) y J (índice 9) de la fila correspondiente (idx + 1)
-                            const matrixRow = rawMatrix[idx + 1] || [];
-                            const rawColI = matrixRow[8] !== undefined ? String(matrixRow[8]).trim() : '';
-                            const rawColJ = matrixRow[9] !== undefined ? String(matrixRow[9]).trim() : '';
-
-                            let latStr = rawColI || findField(row, ['latitud', 'lat', 'y']);
-                            let lngStr = rawColJ || findField(row, ['longitud', 'lng', 'lon', 'long', 'x']);
-
-                            // Si el encabezado de I o J indica longitud/latitud invertida, intercambiar
-                            if (!colIIsLat && rawColI && rawColJ) {
-                                latStr = rawColJ;
-                                lngStr = rawColI;
-                            }
-
+                            let { lat: latNum, lng: lngNum } = detectLatLngFromRow(row, rawMatrix[idx + 1]);
                             const coordCombined = findField(row, ['coordenada', 'gps', 'ubicacion_gps']);
 
-                            if ((!latStr || !lngStr) && coordCombined && coordCombined.includes(',')) {
+                            if ((latNum === null || lngNum === null) && coordCombined && coordCombined.includes(',')) {
                                 const parts = coordCombined.split(',').map(p => p.trim());
                                 if (parts.length >= 2) {
-                                    latStr = parts[0];
-                                    lngStr = parts[1];
+                                    if (latNum === null) latNum = parseCoordNumber(parts[0]);
+                                    if (lngNum === null) lngNum = parseCoordNumber(parts[1]);
                                 }
                             }
 
-                            const latNum = latStr !== '' && !isNaN(Number(latStr)) ? Number(latStr) : null;
-                            const lngNum = lngStr !== '' && !isNaN(Number(lngStr)) ? Number(lngStr) : null;
-
-                            // Vincular o crear automáticamente la Ruta si no existe (ej. Ruta 10, Ruta 13)
-                            let matchedRoute = appState.routes[0];
-                            if (routeRaw) {
-                                const cleanRouteNum = routeRaw.replace(/[^0-9a-z]/gi, '').toLowerCase();
-                                const foundRoute = appState.routes.find(r =>
-                                    r.code.toLowerCase() === routeRaw.toLowerCase() ||
-                                    r.code.replace(/[^0-9a-z]/gi, '').toLowerCase() === cleanRouteNum
-                                );
-                                if (foundRoute) {
-                                    matchedRoute = foundRoute;
-                                    if (sellerRaw && foundRoute.seller.startsWith('Vendedor ')) {
-                                        foundRoute.seller = sellerRaw;
-                                    }
-                                } else {
-                                    const formattedCode = /^\d+$/.test(routeRaw) ? `Ruta ${routeRaw}` : routeRaw;
-                                    matchedRoute = {
-                                        id: 'r_imp_' + Date.now() + '_' + newRoutesCreated,
-                                        code: formattedCode,
-                                        seller: sellerRaw || `Vendedor ${routeRaw}`
-                                    };
-                                    appState.routes.push(matchedRoute);
-                                    newRoutesCreated++;
-                                }
-                            }
-
+                            const matchedRoute = ensureImportedRoute(routeRaw, sellerRaw);
                             const statusNormalized = /inact|baja|recup|susp/i.test(statusRaw)
                                 ? 'Inactivo - Recuperación'
                                 : 'Activo';
 
-                            // Actualizar cliente existente (Upsert) o insertar nuevo
-                            const existingIdx = appState.clients.findIndex(
-                                c => c.storeName.toLowerCase() === storeName.toLowerCase()
-                            );
-
-                            if (existingIdx !== -1) {
-                                const prev = appState.clients[existingIdx];
-                                appState.clients[existingIdx] = {
-                                    ...prev,
-                                    ownerName: ownerName || prev.ownerName,
-                                    routeId: routeRaw ? matchedRoute.id : prev.routeId,
-                                    phone: phone || prev.phone,
-                                    address: address || prev.address,
-                                    status: statusRaw ? statusNormalized : prev.status,
-                                    lat: latNum !== null ? latNum : prev.lat,
-                                    lng: lngNum !== null ? lngNum : prev.lng
-                                };
-                                updatedCount++;
-                            } else {
-                                appState.clients.unshift({
-                                    id: 'cli_imp_' + Date.now() + '_' + idx + '_' + insertedCount,
-                                    storeName,
-                                    ownerName,
-                                    routeId: matchedRoute.id,
-                                    phone,
-                                    address,
-                                    status: statusNormalized,
-                                    lat: latNum,
-                                    lng: lngNum
-                                });
-                                insertedCount++;
-                            }
+                            parsedEntries.push({
+                                storeName: finalStoreName,
+                                ownerName,
+                                routeId: matchedRoute.id,
+                                phone,
+                                address,
+                                status: statusNormalized,
+                                hasStatus: Boolean(statusRaw),
+                                hasRoute: Boolean(routeRaw || /ruta/i.test(sheetName)),
+                                lat: latNum,
+                                lng: lngNum
+                            });
                         });
+                    });
+
+                    // Restringir el catálogo de rutas exclusivamente a las rutas presentes en el archivo cargado
+                    if (importedRoutesMap.size > 0) {
+                        appState.routes = Array.from(importedRoutesMap.values());
+                    }
+
+                    // Al cargar una base nueva/completa, reemplazar cartera previa para conservar todos los registros del archivo
+                    appState.clients = [];
+                    parsedEntries.forEach((entry, idx) => {
+                        appState.clients.push({
+                            id: 'cli_imp_' + Date.now() + '_' + idx + '_' + insertedCount,
+                            storeName: entry.storeName,
+                            ownerName: entry.ownerName,
+                            routeId: entry.routeId,
+                            phone: entry.phone,
+                            address: entry.address,
+                            status: entry.status,
+                            lat: entry.lat,
+                            lng: entry.lng
+                        });
+                        insertedCount++;
                     });
 
                     saveState();
@@ -1267,12 +1306,12 @@
                     renderClientsAndMap();
 
                     // Centrar el mapa automáticamente donde haya clientes con coordenadas válidas
-                    const firstWithCoords = appState.clients.find(c => c.lat && c.lng);
+                    const firstWithCoords = appState.clients.find(c => c.lat !== null && c.lng !== null && !isNaN(Number(c.lat)) && !isNaN(Number(c.lng)));
                     if (firstWithCoords && fieldMap) {
                         fieldMap.setView([Number(firstWithCoords.lat), Number(firstWithCoords.lng)], 13);
                     }
 
-                    showToast(`Importación lista: ${insertedCount} nuevos, ${updatedCount} actualizados`, '📊');
+                    showToast(`Cargados ${insertedCount} de ${totalRowsRead} registros (${appState.routes.length} rutas)`, '📊');
                 } catch (err) {
                     console.error('Error importando Excel/CSV:', err);
                     showToast('Error al leer el archivo Excel/CSV', '❌');
@@ -1414,7 +1453,54 @@
             if (currentFilterVal) filterRouteSelect.value = currentFilterVal;
             if (mapRouteSelect && currentMapRouteVal) mapRouteSelect.value = currentMapRouteVal;
 
+            populateQuickClientSelect();
             updateStoreDatalist();
+        }
+
+        function populateQuickClientSelect() {
+            const quickSel = document.getElementById('client-quick-select');
+            if (!quickSel) return;
+            const prevVal = quickSel.value;
+            quickSel.innerHTML = '<option value="">Selecciona un cliente...</option>';
+
+            const sortedClients = [...appState.clients].sort((a, b) => a.storeName.localeCompare(b.storeName, 'es'));
+            sortedClients.forEach(c => {
+                const rObj = appState.routes.find(r => r.id === c.routeId);
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = rObj ? `${c.storeName} (${rObj.code})` : c.storeName;
+                quickSel.appendChild(opt);
+            });
+
+            if (prevVal && Array.from(quickSel.options).some(o => o.value === prevVal)) {
+                quickSel.value = prevVal;
+            }
+        }
+
+        function onQuickClientSelect(clientId) {
+            if (!clientId) return;
+            const client = appState.clients.find(c => c.id === clientId);
+            if (!client) return;
+
+            // Seleccionar automáticamente la ruta del cliente en el selector de ruta del mapa
+            const mapRouteSel = document.getElementById('map-filter-route');
+            if (mapRouteSel && client.routeId && Array.from(mapRouteSel.options).some(o => o.value === client.routeId)) {
+                mapRouteSel.value = client.routeId;
+            }
+
+            // Seleccionar automáticamente la ruta del cliente en Captura
+            const auditRouteSel = document.getElementById('audit-route');
+            if (auditRouteSel && client.routeId && Array.from(auditRouteSel.options).some(o => o.value === client.routeId)) {
+                auditRouteSel.value = client.routeId;
+            }
+
+            document.getElementById('client-search-input').value = client.storeName;
+            renderClientsAndMap();
+
+            if (client.lat !== null && client.lng !== null && !isNaN(Number(client.lat)) && !isNaN(Number(client.lng))) {
+                initFieldMap();
+                fieldMap.setView([Number(client.lat), Number(client.lng)], 17);
+            }
         }
 
         function updateStoreDatalist() {
@@ -1442,6 +1528,10 @@
                 const routeSelect = document.getElementById('audit-route');
                 if (found.routeId && Array.from(routeSelect.options).some(o => o.value === found.routeId)) {
                     routeSelect.value = found.routeId;
+                }
+                const mapRouteSelect = document.getElementById('map-filter-route');
+                if (mapRouteSelect && found.routeId && Array.from(mapRouteSelect.options).some(o => o.value === found.routeId)) {
+                    mapRouteSelect.value = found.routeId;
                 }
                 const radio = document.querySelector(`input[name="clientStatus"][value="${found.status}"]`);
                 if (radio) radio.checked = true;
@@ -2384,6 +2474,7 @@
 
             saveState();
             closeClientModal();
+            populateQuickClientSelect();
             updateStoreDatalist();
             renderClientsAndMap();
         }
@@ -2391,6 +2482,7 @@
         function deleteClientRecord(clientId) {
             appState.clients = appState.clients.filter(c => c.id !== clientId);
             saveState();
+            populateQuickClientSelect();
             updateStoreDatalist();
             renderClientsAndMap();
             showToast('Cliente eliminado', '🗑️');
