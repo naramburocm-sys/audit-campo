@@ -43,6 +43,22 @@
         body {
             -webkit-tap-highlight-color: transparent;
             background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+        /* Ergonomía táctil y prevención de zoom automático en iOS (<16px) */
+        input[type="text"],
+        input[type="number"],
+        input[type="tel"],
+        input[type="url"],
+        input[type="date"],
+        select,
+        textarea {
+            font-size: 16px !important;
+        }
+        button,
+        label.option-btn,
+        a {
+            touch-action: manipulation;
         }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -78,14 +94,21 @@
         }
         #field-map {
             z-index: 10;
+            height: 62vh;
+            min-height: 340px;
+            max-height: 520px;
         }
         .map-fullscreen {
             position: fixed !important;
             inset: 0 !important;
             width: 100vw !important;
-            height: 100vh !important;
+            height: 100dvh !important;
             z-index: 9999 !important;
             border-radius: 0 !important;
+        }
+        .map-fullscreen #field-map {
+            height: 100dvh !important;
+            max-height: none !important;
         }
         @keyframes pulse-ring {
             0% { transform: scale(0.8); opacity: 0.9; }
@@ -114,22 +137,22 @@
 
     <!-- ENCABEZADO FIJO MODO DEMO -->
     <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-amber-500/30">
-        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center space-x-3.5 sm:space-x-4">
-                <div class="w-20 h-20 rounded-2xl bg-white border-2 border-amber-400/50 flex items-center justify-center text-slate-900 font-extrabold text-4xl shadow-md shrink-0 overflow-hidden p-1.5" id="header-logo-frame">
+        <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-2.5 sm:space-x-4 min-w-0">
+                <div class="w-12 h-12 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl bg-white border-2 border-amber-400/50 flex items-center justify-center text-slate-900 font-extrabold text-2xl sm:text-4xl shadow-md shrink-0 overflow-hidden p-1 sm:p-1.5" id="header-logo-frame">
                     <span id="header-logo-initial">T</span>
                 </div>
                 <div class="overflow-hidden">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h1 class="font-extrabold text-xl sm:text-2xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-500 text-slate-950">Solo Demo</span>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <h1 class="font-extrabold text-base sm:text-2xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-500 text-slate-950 shrink-0">Solo Demo</span>
                     </div>
-                    <p class="text-xs sm:text-sm text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
+                    <p class="text-[11px] sm:text-sm text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
                 </div>
             </div>
-            <div class="flex items-center space-x-2">
-                <button onclick="resetDemoDataset()" title="Restaurar datos demo originales" class="px-3 py-2 text-slate-200 hover:text-amber-400 hover:bg-slate-800 rounded-lg transition text-xs font-bold border border-slate-700">
-                    Reiniciar Demo
+            <div class="flex items-center space-x-2 shrink-0">
+                <button onclick="resetDemoDataset()" title="Restaurar datos demo originales" class="px-2.5 sm:px-3 py-2 min-h-[40px] text-slate-200 hover:text-amber-400 hover:bg-slate-800 rounded-xl transition text-xs font-bold border border-slate-700">
+                    Reiniciar
                 </button>
             </div>
         </div>
@@ -384,12 +407,12 @@
                             </div>
                             <input type="hidden" id="p10-value" name="p10" required>
                             <div class="flex justify-around items-center py-2 bg-slate-50 rounded-xl border border-slate-200" id="star-container">
-                                <button type="button" onclick="setStars(1)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(2)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(3)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(4)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                                <button type="button" onclick="setStars(5)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
-                            </div>
+                            <button type="button" onclick="setStars(1)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                            <button type="button" onclick="setStars(2)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                            <button type="button" onclick="setStars(3)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                            <button type="button" onclick="setStars(4)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                            <button type="button" onclick="setStars(5)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition min-w-[48px] min-h-[48px] flex items-center justify-center focus:outline-none">★</button>
+                        </div>
                         </div>
                     </div>
 
@@ -595,14 +618,14 @@
                     <input type="text" id="client-search-input" oninput="renderClientsAndMap()" placeholder="🔎 Buscar tienda demo en el mapa..." class="w-full sm:w-72 h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-slate-50 focus:bg-white">
                 </div>
             </div>
-
+            <!-- CONTENEDOR DEL MAPA INTERACTIVO LEAFLET -->
             <div id="map-wrapper" class="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div id="field-map" class="w-full h-[380px] sm:h-[460px]"></div>
-                <button type="button" onclick="toggleMapFullscreen()" id="btn-map-fullscreen" class="absolute top-3 right-3 z-20 bg-slate-900/90 hover:bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-1.5">
+                <div id="field-map" class="w-full"></div>
+                <button type="button" onclick="toggleMapFullscreen()" id="btn-map-fullscreen" class="absolute top-3 right-3 z-20 bg-slate-900/90 hover:bg-slate-900 text-white px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-1.5">
                     <span id="fullscreen-icon">⛶</span>
                     <span id="fullscreen-text">Pantalla Completa</span>
                 </button>
-                <div class="absolute bottom-3 left-3 z-20 bg-white/95 px-3 py-2 rounded-xl shadow-md border border-slate-200 flex flex-wrap gap-2.5 text-[11px] font-bold">
+                <div class="absolute bottom-3 left-3 z-20 bg-white/95 px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200 flex flex-wrap gap-2 text-[10px] sm:text-[11px] font-bold max-w-[85%]">
                     <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Verde</span>
                     <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Amarillo</span>
                     <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Rojo</span>
@@ -624,21 +647,21 @@
     </main>
 
     <!-- NAVEGACIÓN MÓVIL INFERIOR (4 Pestañas - Sin Admin) -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-40 px-1 py-1.5 shadow-2xl">
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-40 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-2xl">
         <div class="grid grid-cols-4 gap-1">
-            <button onclick="switchTab('captura')" id="mob-tab-captura" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('captura')" id="mob-tab-captura" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">📋</span>
                 <span class="text-[10px] font-bold tracking-tight">Captura</span>
             </button>
-            <button onclick="switchTab('dashboard')" id="mob-tab-dashboard" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('dashboard')" id="mob-tab-dashboard" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">📊</span>
                 <span class="text-[10px] font-bold tracking-tight">Panel</span>
             </button>
-            <button onclick="switchTab('semaforo')" id="mob-tab-semaforo" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('semaforo')" id="mob-tab-semaforo" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">🚦</span>
                 <span class="text-[10px] font-bold tracking-tight">Semáforo</span>
             </button>
-            <button onclick="switchTab('mapa')" id="mob-tab-mapa" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+            <button onclick="switchTab('mapa')" id="mob-tab-mapa" class="tab-btn-mob flex flex-col items-center justify-center min-h-[48px] py-1 rounded-xl text-slate-400 transition">
                 <span class="text-base leading-none mb-1">📍</span>
                 <span class="text-[10px] font-bold tracking-tight">Mapa</span>
             </button>
@@ -875,11 +898,22 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        window.addEventListener('resize', () => {
+            if (fieldMap) {
+                setTimeout(() => fieldMap.invalidateSize(), 150);
+            }
+        });
+
+        window.addEventListener('orientationchange', () => {
+            if (fieldMap) {
+                setTimeout(() => fieldMap.invalidateSize(), 250);
+            }
+        });
+
         function syncRouteSelectors() {
             const auditSel = document.getElementById('audit-route');
             const filterSel = document.getElementById('filter-route');
             const mapSel = document.getElementById('map-filter-route');
-
             const prevFilter = filterSel.value;
             const prevMap = mapSel.value;
 
@@ -889,12 +923,20 @@
 
             DEMO_CONFIG.routes.forEach(r => {
                 const label = `${r.code} — ${r.seller}`;
-                [auditSel, filterSel, mapSel].forEach(sel => {
-                    const opt = document.createElement('option');
-                    opt.value = r.id;
-                    opt.textContent = label;
-                    sel.appendChild(opt);
-                });
+                const o1 = document.createElement('option');
+                o1.value = r.id;
+                o1.textContent = label;
+                auditSel.appendChild(o1);
+
+                const o2 = document.createElement('option');
+                o2.value = r.id;
+                o2.textContent = label;
+                filterSel.appendChild(o2);
+
+                const o3 = document.createElement('option');
+                o3.value = r.id;
+                o3.textContent = label;
+                mapSel.appendChild(o3);
             });
 
             if (prevFilter) filterSel.value = prevFilter;
