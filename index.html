@@ -121,13 +121,15 @@
     <!-- ENCABEZADO DINÁMICO DE LA APP -->
     <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-amber-500/30">
         <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-900 font-extrabold text-xl shadow-inner shrink-0" id="header-logo-initial">
-                    T
+            <div class="flex items-center space-x-3.5 sm:space-x-4">
+                <!-- Frame del Logo al 200% (80px x 80px) con fondo blanco -->
+                <div onclick="switchTab('admin')" title="Cambiar logotipo en Admin" class="w-20 h-20 rounded-2xl bg-white border-2 border-amber-400/50 flex items-center justify-center text-slate-900 font-extrabold text-4xl shadow-md shrink-0 overflow-hidden cursor-pointer p-1.5" id="header-logo-frame">
+                    <img id="header-logo-img" src="" alt="Logo" class="hidden w-full h-full object-contain">
+                    <span id="header-logo-initial">T</span>
                 </div>
                 <div class="overflow-hidden">
-                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
-                    <p class="text-xs text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
+                    <h1 class="font-extrabold text-xl sm:text-2xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
+                    <p class="text-xs sm:text-sm text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
                 </div>
             </div>
             <div class="flex items-center space-x-2">
@@ -736,7 +738,29 @@
             <!-- 1. IDENTIDAD MARCA BLANCA -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
                 <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-1">1. Identidad de la Empresa (Marca Blanca)</h2>
-                <p class="text-xs text-slate-500 mb-4">Personaliza el encabezado de la aplicación y los reportes exportados.</p>
+                <p class="text-xs text-slate-500 mb-4">Personaliza el logotipo (marco blanco al 200%), encabezado y reportes exportados.</p>
+                
+                <!-- Control de Logotipo Editable -->
+                <div class="mb-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-4">
+                    <div class="w-20 h-20 rounded-2xl bg-white border-2 border-slate-300 flex items-center justify-center text-slate-900 font-extrabold text-4xl shadow-sm shrink-0 overflow-hidden p-1.5">
+                        <img id="admin-logo-preview-img" src="" alt="Vista previa logo" class="hidden w-full h-full object-contain">
+                        <span id="admin-logo-preview-initial">T</span>
+                    </div>
+                    <div class="flex-1 w-full space-y-2">
+                        <label class="block text-xs font-bold uppercase text-slate-600">Logotipo de la Empresa (PNG, JPG, SVG o URL)</label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl cursor-pointer transition shadow-sm">
+                                📁 Subir Imagen de Logo
+                                <input type="file" id="admin-logo-file" accept="image/*" onchange="handleLogoFileUpload(event)" class="hidden">
+                            </label>
+                            <button type="button" onclick="clearCustomLogo()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl transition">
+                                Usar Inicial
+                            </button>
+                        </div>
+                        <input type="url" id="admin-logo-url" oninput="previewLogoFromUrl(this.value)" placeholder="O pega aquí la URL directa de tu logotipo (https://...)" class="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs">
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nombre de la Empresa / Marca</label>
@@ -749,7 +773,7 @@
                 </div>
                 <div class="mt-4 flex justify-end">
                     <button onclick="saveBranding()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl transition">
-                        Guardar Identidad
+                        Guardar Identidad y Logo
                     </button>
                 </div>
             </div>
@@ -1051,7 +1075,8 @@
         const DEFAULT_STATE = {
             branding: {
                 companyName: 'Tonicol',
-                subtitle: 'Auditoría de Servicio - CEDIS Mazatlán'
+                subtitle: 'Auditoría de Servicio - CEDIS Mazatlán',
+                logoData: ''
             },
             routes: Array.from({ length: 8 }, (_, i) => ({
                 id: `r_${i + 1}`,
@@ -1332,7 +1357,19 @@
             document.getElementById('header-company-name').textContent = appState.branding.companyName;
             document.getElementById('header-company-subtitle').textContent = appState.branding.subtitle;
             const initial = (appState.branding.companyName || 'T').trim().charAt(0).toUpperCase();
-            document.getElementById('header-logo-initial').textContent = initial;
+            const headerInitEl = document.getElementById('header-logo-initial');
+            const headerImgEl = document.getElementById('header-logo-img');
+
+            headerInitEl.textContent = initial;
+            if (appState.branding.logoData) {
+                headerImgEl.src = appState.branding.logoData;
+                headerImgEl.classList.remove('hidden');
+                headerInitEl.classList.add('hidden');
+            } else {
+                headerImgEl.src = '';
+                headerImgEl.classList.add('hidden');
+                headerInitEl.classList.remove('hidden');
+            }
             document.title = `${appState.branding.companyName} | Auditoría y Mapa en Campo`;
 
             // Pesos en Captura
@@ -2627,21 +2664,22 @@
         // PESTAÑA 4: ADMINISTRACIÓN Y CONFIGURACIÓN TOTAL
         // =========================================================================
         function renderAdminTab() {
-            // Identidad
+            // Identidad y Logo
             document.getElementById('admin-company-name').value = appState.branding.companyName;
             document.getElementById('admin-company-subtitle').value = appState.branding.subtitle;
+            const logoVal = appState.branding.logoData || '';
+            document.getElementById('admin-logo-url').value = logoVal.startsWith('data:') ? '' : logoVal;
+            updateAdminLogoPreview(logoVal);
 
             // Rutas
             renderAdminRoutesTable();
-
-            // Pesos
             document.getElementById('weight-b1').value = appState.weights.b1;
             document.getElementById('weight-b2').value = appState.weights.b2;
             document.getElementById('weight-b3').value = appState.weights.b3;
             document.getElementById('weight-b4').value = appState.weights.b4;
             validateWeightsUI();
 
-            // Umbrales
+            // Umbrales y planes
             document.getElementById('thresh-green').value = appState.thresholds.green;
             document.getElementById('thresh-yellow').value = appState.thresholds.yellow;
             document.getElementById('plan-text-green').value = appState.thresholds.planGreen;
@@ -2650,6 +2688,69 @@
 
             // Historial
             renderHistoryTable();
+        }
+
+        let pendingLogoData = null;
+
+        function updateAdminLogoPreview(src) {
+            const imgEl = document.getElementById('admin-logo-preview-img');
+            const initEl = document.getElementById('admin-logo-preview-initial');
+            const initial = (document.getElementById('admin-company-name')?.value || appState.branding.companyName || 'T').trim().charAt(0).toUpperCase();
+            initEl.textContent = initial;
+
+            if (src) {
+                imgEl.src = src;
+                imgEl.classList.remove('hidden');
+                initEl.classList.add('hidden');
+            } else {
+                imgEl.src = '';
+                imgEl.classList.add('hidden');
+                initEl.classList.remove('hidden');
+            }
+        }
+
+        function handleLogoFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                // Redimensionar suavemente a máximo 240px para no saturar LocalStorage
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 240;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    pendingLogoData = canvas.toDataURL('image/png');
+                    document.getElementById('admin-logo-url').value = '';
+                    updateAdminLogoPreview(pendingLogoData);
+                    showToast('Imagen lista, presiona Guardar Identidad', '🖼️');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function previewLogoFromUrl(url) {
+            pendingLogoData = url.trim();
+            updateAdminLogoPreview(pendingLogoData);
+        }
+
+        function clearCustomLogo() {
+            pendingLogoData = '';
+            document.getElementById('admin-logo-url').value = '';
+            document.getElementById('admin-logo-file').value = '';
+            updateAdminLogoPreview('');
+            showToast('Logo restablecido a inicial', '🔄');
         }
 
         function saveBranding() {
@@ -2661,9 +2762,13 @@
             }
             appState.branding.companyName = name;
             appState.branding.subtitle = sub;
+            if (pendingLogoData !== null) {
+                appState.branding.logoData = pendingLogoData;
+                pendingLogoData = null;
+            }
             saveState();
             syncUIWithState();
-            showToast('Identidad actualizada en toda la app', '🏢');
+            showToast('Identidad y logotipo guardados', '🏢');
         }
 
         function renderAdminRoutesTable() {
