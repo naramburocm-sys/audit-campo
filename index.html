@@ -1,0 +1,3055 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Auditoría de Servicio en Campo | Autoventa</title>
+    <!-- Tailwind CSS para diseño moderno tipo SaaS Mobile-First -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para analítica visual -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (XLSX) para lectura directa de archivos Excel (.xlsx / .xls) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Leaflet.js para mapas interactivos y radar GPS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                            900: '#78350f',
+                        },
+                        slate: {
+                            850: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para controles táctiles y transiciones */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f8fafc;
+        }
+        /* Ocultar scrollbar en navegación horizontal */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Radio buttons personalizados tipo botón táctil */
+        .option-btn input:checked + div {
+            background-color: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+            box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.2);
+        }
+        .option-btn-positive input:checked + div {
+            background-color: #059669;
+            border-color: #059669;
+            color: white;
+        }
+        .option-btn-warning input:checked + div {
+            background-color: #d97706;
+            border-color: #d97706;
+            color: white;
+        }
+        .option-btn-negative input:checked + div {
+            background-color: #e11d48;
+            border-color: #e11d48;
+            color: white;
+        }
+        .star-active {
+            color: #f59e0b;
+            transform: scale(1.1);
+        }
+        /* Estilos de Mapa y Pantalla Completa */
+        #field-map {
+            z-index: 10;
+        }
+        .map-fullscreen {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            z-index: 9999 !important;
+            border-radius: 0 !important;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.9; }
+            100% { transform: scale(2.4); opacity: 0; }
+        }
+        .gps-pulse-marker {
+            position: relative;
+            width: 18px;
+            height: 18px;
+            background: #2563eb;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(37, 99, 235, 0.7);
+        }
+        .gps-pulse-marker::after {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 50%;
+            border: 2px solid #3b82f6;
+            animation: pulse-ring 1.8s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 pb-24 md:pb-12 select-none">
+
+    <!-- ENCABEZADO DINÁMICO DE LA APP -->
+    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-amber-500/30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-900 font-extrabold text-xl shadow-inner shrink-0" id="header-logo-initial">
+                    T
+                </div>
+                <div class="overflow-hidden">
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white truncate" id="header-company-name">Tonicol</h1>
+                    <p class="text-xs text-amber-400 font-medium truncate" id="header-company-subtitle">Auditoría de Servicio - CEDIS Mazatlán</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span id="offline-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span> LocalStorage Activo
+                </span>
+                <button onclick="loadDemoDataPrompt()" title="Cargar datos de prueba" class="p-2 text-slate-300 hover:text-amber-400 hover:bg-slate-800 rounded-lg transition text-xs font-semibold border border-slate-700">
+                    Demo
+                </button>
+            </div>
+        </div>
+
+        <!-- NAVEGACIÓN DESKTOP (Superior - 5 Pestañas) -->
+        <nav class="hidden md:block bg-slate-850 border-t border-slate-800">
+            <div class="max-w-6xl mx-auto px-4 flex flex-wrap gap-1.5 py-2">
+                <button onclick="switchTab('captura')" id="desk-tab-captura" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>📋</span><span>1. Captura en Campo</span>
+                </button>
+                <button onclick="switchTab('dashboard')" id="desk-tab-dashboard" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>📊</span><span>2. Dashboard Analítico</span>
+                </button>
+                <button onclick="switchTab('semaforo')" id="desk-tab-semaforo" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>🚦</span><span>3. Semáforo y Planes</span>
+                </button>
+                <button onclick="switchTab('mapa')" id="desk-tab-mapa" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>📍</span><span>4. Clientes y Mapa GPS</span>
+                </button>
+                <button onclick="switchTab('admin')" id="desk-tab-admin" class="tab-btn-desk flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition">
+                    <span>⚙️</span><span>5. Admin y Datos</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 1: CAPTURA EN CAMPO                -->
+        <!-- ========================================== -->
+        <section id="view-captura" class="tab-view space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900">Auditoría Rápida en Tienda</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Evalúa el desempeño de ruta en menos de 60 segundos.</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-semibold text-slate-400 block">FECHA / HORA</span>
+                        <span id="live-datetime" class="text-xs sm:text-sm font-bold text-slate-700"></span>
+                    </div>
+                </div>
+
+                <form id="audit-form" onsubmit="handleAuditSubmit(event)" class="space-y-6">
+                    <!-- DATOS GENERALES -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Ruta y Vendedor *</label>
+                            <select id="audit-route" onchange="updateStoreDatalist()" required class="w-full h-12 px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                                <!-- Se llena dinámicamente -->
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Nombre de la Tienda / Cliente *</label>
+                                <button type="button" onclick="switchTab('mapa')" class="text-[11px] font-bold text-amber-600 hover:underline">📍 Ver mapa</button>
+                            </div>
+                            <input type="text" id="audit-store" list="clients-datalist" oninput="onStoreInputSelect()" required placeholder="Busca o escribe tienda..." class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                            <datalist id="clients-datalist"></datalist>
+                            <input type="hidden" id="audit-client-id" value="">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Estatus del Cliente *</label>
+                            <div class="grid grid-cols-2 gap-2 h-12">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="clientStatus" value="Activo" checked class="sr-only">
+                                    <div class="h-full flex items-center justify-center rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-700 transition">
+                                        ✅ Activo
+                                    </div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="clientStatus" value="Inactivo - Recuperación" class="sr-only">
+                                    <div class="h-full flex items-center justify-center rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-700 transition text-center px-1 leading-tight">
+                                        🔄 Inactivo / Recup.
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 1: PORTAFOLIO Y VARIEDAD -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-amber-50 border-l-4 border-amber-500 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 1: Portafolio y Variedad</h3>
+                            <span class="text-xs font-extrabold bg-amber-500/20 text-amber-900 px-2.5 py-1 rounded-lg" id="label-weight-b1">Peso: 30%</span>
+                        </div>
+
+                        <!-- P1 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P1.</span> Exhibición de variedad: ¿Tiene al menos 2 presentaciones/sabores extra además del líder?</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p1" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí (Cumple)</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p1" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- P2 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P2.</span> Empuje de portafolio: ¿El vendedor ofrece otras presentaciones o sabores que trae en el camión?</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p2" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Siempre</div>
+                                </label>
+                                <label class="option-btn option-btn-warning cursor-pointer">
+                                    <input type="radio" name="p2" value="50" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Rara vez</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p2" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Nunca</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 2: DISCIPLINA DE RUTA -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-slate-100 border-l-4 border-slate-800 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 2: Disciplina de Ruta</h3>
+                            <span class="text-xs font-extrabold bg-slate-800/10 text-slate-800 px-2.5 py-1 rounded-lg" id="label-weight-b2">Peso: 25%</span>
+                        </div>
+
+                        <!-- P3 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P3.</span> Puntualidad: ¿Pasa puntualmente el día asignado cada semana?</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p3" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Siempre</div>
+                                </label>
+                                <label class="option-btn option-btn-warning cursor-pointer">
+                                    <input type="radio" name="p3" value="50" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">A veces</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p3" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Nunca</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- P4 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P4.</span> Visita en frío: Cuando el cliente no compra, ¿el vendedor de todos modos baja a saludar y revisar inventario?</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p4" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí baja</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p4" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No baja</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 3: EJECUCIÓN EN TIENDA -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-amber-50 border-l-4 border-amber-500 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 3: Ejecución en Tienda</h3>
+                            <span class="text-xs font-extrabold bg-amber-500/20 text-amber-900 px-2.5 py-1 rounded-lg" id="label-weight-b3">Peso: 30%</span>
+                        </div>
+
+                        <!-- P5 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P5.</span> Presencia de producto visible y disponible en piso de venta / enfriador</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p5" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p5" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- P6 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P6.</span> Estado del enfriador: limpio, encendido y sin invasión de competencia</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p6" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Sí</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p6" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">No</div>
+                                </label>
+                                <label class="option-btn cursor-pointer">
+                                    <input type="radio" name="p6" value="NA" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Sin equipo</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- P7 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P7.</span> Rotación PEPS y acomodo: ¿Acomoda el producto poniendo lo más viejo adelante?</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p7" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Siempre</div>
+                                </label>
+                                <label class="option-btn option-btn-warning cursor-pointer">
+                                    <input type="radio" name="p7" value="50" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">A veces</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p7" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-xs sm:text-sm transition">Nunca</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 4: SERVICIO Y TRATO -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between bg-slate-100 border-l-4 border-slate-800 px-3.5 py-2 rounded-r-xl">
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bloque 4: Servicio y Trato</h3>
+                            <span class="text-xs font-extrabold bg-slate-800/10 text-slate-800 px-2.5 py-1 rounded-lg" id="label-weight-b4">Peso: 15%</span>
+                        </div>
+
+                        <!-- P8 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P8.</span> Material POP y precios visibles al público</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p8" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p8" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">No</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- P9 -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P9.</span> Claridad en nota de venta y cobro correcto</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="option-btn option-btn-positive cursor-pointer">
+                                    <input type="radio" name="p9" value="100" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Sí (Correcto)</div>
+                                </label>
+                                <label class="option-btn option-btn-negative cursor-pointer">
+                                    <input type="radio" name="p9" value="0" required class="sr-only">
+                                    <div class="py-3 text-center rounded-xl border border-slate-300 font-bold text-sm transition">Con errores</div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- P10: ESTRELLAS -->
+                        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                            <div class="flex justify-between items-center">
+                                <p class="font-semibold text-sm text-slate-800"><span class="text-amber-600 font-bold">P10.</span> Trato y amabilidad del vendedor</p>
+                                <span id="star-label" class="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">Selecciona estrellas</span>
+                            </div>
+                            <input type="hidden" id="p10-value" name="p10" required>
+                            <div class="flex justify-around items-center py-2 bg-slate-50 rounded-xl border border-slate-200" id="star-container">
+                                <button type="button" onclick="setStars(1)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(2)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(3)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(4)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                                <button type="button" onclick="setStars(5)" class="star-btn text-3xl sm:text-4xl text-slate-300 transition p-2 focus:outline-none">★</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CAMPO ABIERTO -->
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                        <label for="audit-comment" class="block font-bold text-sm text-slate-800">💡 ¿Qué necesita el cliente para vender más producto en su negocio?</label>
+                        <textarea id="audit-comment" rows="3" placeholder="Ej. Requiere afiche de precios, cambio de enfriador, surtido de sabores medianos..." class="w-full p-3 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500"></textarea>
+                    </div>
+
+                    <!-- BOTÓN GUARDAR -->
+                    <button type="submit" class="w-full h-14 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold text-base sm:text-lg rounded-2xl shadow-lg shadow-amber-500/30 transition transform active:scale-[0.99] flex items-center justify-center space-x-2">
+                        <span>💾</span>
+                        <span>Guardar Auditoría y Calificar</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 2: DASHBOARD ANALÍTICO PROFUNDO    -->
+        <!-- ========================================== -->
+        <section id="view-dashboard" class="tab-view hidden space-y-6">
+            <!-- BARRA DE FILTROS -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2"><span>🔍</span> Filtros Analíticos</h2>
+                    <button onclick="resetDashboardFilters()" class="text-xs font-semibold text-amber-600 hover:underline">Limpiar filtros</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Ruta / Vendedor</label>
+                        <select id="filter-route" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todas las Rutas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Estatus de Cliente</label>
+                        <select id="filter-status" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todos los Clientes</option>
+                            <option value="Activo">Solo Activos</option>
+                            <option value="Inactivo - Recuperación">Inactivos (Recuperación)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Desde Fecha</label>
+                        <input type="date" id="filter-date-start" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm bg-slate-50">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Hasta Fecha</label>
+                        <input type="date" id="filter-date-end" onchange="renderDashboard()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm bg-slate-50">
+                    </div>
+                </div>
+            </div>
+
+            <!-- TARJETAS DE KPIS PRINCIPALES -->
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                <!-- KPI 1 -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Tiendas Auditadas</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-total">0</div>
+                    <div class="text-[11px] font-medium text-slate-500 mt-1" id="kpi-total-sub">0 Activas • 0 Inactivas</div>
+                </div>
+                <!-- KPI 2 -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm" id="kpi-score-card">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Calificación Prom.</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold mt-1" id="kpi-avg-score">0.0</div>
+                    <div class="text-[11px] font-bold mt-1" id="kpi-score-badge">Sin datos</div>
+                </div>
+                <!-- KPI 3 -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Cobertura Variedad</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-variety">0%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">SKUs extra en tienda (P1)</div>
+                </div>
+                <!-- KPI 4 -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">Efectiv. Visita Frío</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-cold-visit">0%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Bajan sin venta (P4)</div>
+                </div>
+                <!-- KPI 5 -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
+                    <span class="text-xs font-bold text-slate-400 uppercase block">PEPS y Enfriadores</span>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1" id="kpi-peps-cooler">0%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Ejecución física (P6+P7)</div>
+                </div>
+            </div>
+
+            <!-- GRÁFICAS FILA 1 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- Ranking por Ruta -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Ranking de Calificación por Ruta</h3>
+                    <p class="text-xs text-slate-500 mb-4">Promedio ponderado coloreado según nivel de semáforo</p>
+                    <div class="relative h-64 sm:h-72 w-full">
+                        <canvas id="chart-routes"></canvas>
+                    </div>
+                </div>
+
+                <!-- Radar 4 Bloques -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Radar de Desempeño por Bloque</h3>
+                    <p class="text-xs text-slate-500 mb-4">Comparativa entre filtro actual vs. promedio general CEDIS</p>
+                    <div class="relative h-64 sm:h-72 w-full">
+                        <canvas id="chart-radar"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GRÁFICAS FILA 2 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <!-- Barras Horizontales P1 a P10 -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2">
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Cuellos de Botella: Cumplimiento por Reactivo (P1 - P10)</h3>
+                    <p class="text-xs text-slate-500 mb-4">Ordenado de menor a mayor cumplimiento para detectar malos hábitos</p>
+                    <div class="relative h-80 w-full">
+                        <canvas id="chart-questions"></canvas>
+                    </div>
+                </div>
+
+                <!-- Comparativa Activos vs Inactivos -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Brecha: Activos vs. Inactivos</h3>
+                        <p class="text-xs text-slate-500 mb-4">Impacto de la atención en la retención de clientes</p>
+                        <div class="relative h-56 w-full">
+                            <canvas id="chart-status-gap"></canvas>
+                        </div>
+                    </div>
+                    <div id="gap-insight" class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-medium">
+                        Analizando brecha de servicio...
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 3: SEMÁFORO Y PLANES DE ACCIÓN     -->
+        <!-- ========================================== -->
+        <section id="view-semaforo" class="tab-view hidden space-y-6">
+            <!-- TABLA DE CLASIFICACIÓN EJECUTIVA -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Tablero Ejecutivo de Clasificación de Rutas</h2>
+                        <p class="text-xs text-slate-500">Diagnóstico automático del bloque más débil por vendedor</p>
+                    </div>
+                    <div class="flex items-center space-x-2 text-xs font-bold">
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800" id="legend-green">Verde ≥ 85</span>
+                        <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800" id="legend-yellow">Amarillo 70-84</span>
+                        <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800" id="legend-red">Rojo &lt; 70</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                                <th class="py-3 px-4">Ruta</th>
+                                <th class="py-3 px-4">Vendedor</th>
+                                <th class="py-3 px-4 text-center">Auditorías</th>
+                                <th class="py-3 px-4 text-center">Puntaje</th>
+                                <th class="py-3 px-4">Semáforo</th>
+                                <th class="py-3 px-4">Bloque Más Débil (Foco)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="semaforo-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Generado dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- GENERADOR AUTOMÁTICO DE PLANES DE ACCIÓN 1 A 1 -->
+            <div>
+                <div class="mb-3">
+                    <h3 class="text-lg font-bold text-slate-900">🎯 Planes de Acción y Coaching 1 a 1</h3>
+                    <p class="text-xs text-slate-500">Tarjetas de seguimiento semanal para junta con fuerza de ventas (guardado automático).</p>
+                </div>
+                <div id="action-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Generado dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 5 (4 EN NAV): CLIENTES Y MAPA GPS  -->
+        <!-- ========================================== -->
+        <section id="view-mapa" class="tab-view hidden space-y-5">
+            <!-- CONTROLES SUPERIORES DEL MAPA Y RADAR 200M -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <span>📍</span> Mapa en Campo y Cartera Geolocalizada
+                        </h2>
+                        <p class="text-xs text-slate-500">Detecta tiendas a 200 metros a la redonda y audita con un toque.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="locateSupervisorGPS(true)" class="px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+                            <span>🎯</span> Mi Ubicación GPS
+                        </button>
+                        <button onclick="openClientModal()" class="px-3.5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+                            <span>+</span> Nuevo Cliente
+                        </button>
+                        <button onclick="downloadOfflineMapTiles()" id="btn-offline-tiles" class="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+                            <span>📥</span> Descargar Zona Offline
+                        </button>
+                    </div>
+                </div>
+
+                <!-- BARRA DE PROGRESO OFFLINE (Oculta por defecto) -->
+                <div id="offline-download-box" class="hidden bg-slate-900 text-white p-3 rounded-xl space-y-1.5">
+                    <div class="flex justify-between text-xs font-bold">
+                        <span id="offline-status-text">Guardando mosaicos de mapa en caché local...</span>
+                        <span id="offline-pct-text">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                        <div id="offline-progress-bar" class="bg-emerald-400 h-full transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- INTERRUPTOR DE RADAR 200M Y FILTROS DE MAPA -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100 items-center">
+                    <label class="flex items-center justify-between p-2.5 rounded-xl border border-blue-200 bg-blue-50/70 cursor-pointer">
+                        <span class="text-xs font-extrabold text-blue-900 flex items-center gap-1.5">
+                            <span>📡</span> Solo clientes a 200 m
+                        </span>
+                        <input type="checkbox" id="toggle-radius-200" onchange="onToggle200mFilter()" class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500">
+                    </label>
+
+                    <div>
+                        <select id="map-filter-route" onchange="renderClientsAndMap()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todas las Rutas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <select id="map-filter-status" onchange="renderClientsAndMap()" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-slate-50">
+                            <option value="ALL">Todos (Activos / Inactivos)</option>
+                            <option value="Activo">Solo Activos</option>
+                            <option value="Inactivo - Recuperación">Solo Inactivos</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between bg-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-700">
+                        <span id="nearby-counter-label">GPS inactivo</span>
+                        <span id="offline-ready-badge" class="hidden text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full text-[10px]">Offline Listo</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTENEDOR DEL MAPA INTERACTIVO LEAFLET -->
+            <div id="map-wrapper" class="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div id="field-map" class="w-full h-[380px] sm:h-[460px]"></div>
+
+                <!-- Botón Pantalla Completa flotante -->
+                <button type="button" onclick="toggleMapFullscreen()" id="btn-map-fullscreen" class="absolute top-3 right-3 z-20 bg-slate-900/90 hover:bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-1.5 backdrop-blur-sm">
+                    <span id="fullscreen-icon">⛶</span>
+                    <span id="fullscreen-text">Pantalla Completa</span>
+                </button>
+
+                <!-- Leyenda flotante de colores de pines -->
+                <div class="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-sm px-3 py-2 rounded-xl shadow-md border border-slate-200 flex flex-wrap gap-2.5 text-[11px] font-bold">
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Verde</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Amarillo</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Rojo</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span> Sin Auditar</span>
+                </div>
+            </div>
+
+            <!-- PANEL RÁPIDO DE TIENDAS DENTRO DE 200M (Visible cuando hay GPS) -->
+            <div id="nearby-panel" class="hidden bg-blue-950 text-white rounded-2xl p-4 shadow-md border border-blue-800 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <span>📡</span> Tiendas detectadas en tu radio de 200 metros
+                    </h3>
+                    <span id="nearby-badge-count" class="px-2.5 py-0.5 rounded-full bg-blue-600 text-xs font-extrabold">0 tiendas</span>
+                </div>
+                <div id="nearby-cards-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <!-- Tarjetas de proximidad -->
+                </div>
+            </div>
+
+            <!-- DIRECTORIO / CRUD DE CLIENTES -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Directorio de Clientes en Ruta</h3>
+                        <p class="text-xs text-slate-500">Gestiona coordenadas, contactos y lanza auditorías directas.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportClientsCSV()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+                            📊 Exportar Clientes CSV
+                        </button>
+                        <label class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600/30 text-xs font-bold rounded-xl cursor-pointer transition shadow-sm flex items-center gap-1.5">
+                            <span>⬆️</span> Cargar / Actualizar Excel o CSV
+                            <input type="file" accept=".xlsx,.xls,.csv" onchange="importClientsSpreadsheet(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Buscador de Clientes -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <input type="text" id="client-search-input" oninput="renderClientsAndMap()" placeholder="🔎 Buscar por tienda, encargado, teléfono o dirección..." class="w-full sm:w-96 h-10 px-3.5 rounded-xl border border-slate-300 text-sm">
+                    <span class="text-xs font-semibold text-slate-500" id="clients-count-label">0 clientes en cartera</span>
+                </div>
+
+                <!-- Grid de Tarjetas de Clientes (Mobile-First) -->
+                <div id="clients-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    <!-- Generado dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 4 (5 EN NAV): ADMINISTRACIÓN       -->
+        <!-- ========================================== -->
+        <section id="view-admin" class="tab-view hidden space-y-6">
+            
+            <!-- 1. IDENTIDAD MARCA BLANCA -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-1">1. Identidad de la Empresa (Marca Blanca)</h2>
+                <p class="text-xs text-slate-500 mb-4">Personaliza el encabezado de la aplicación y los reportes exportados.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nombre de la Empresa / Marca</label>
+                        <input type="text" id="admin-company-name" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Subtítulo / Sucursal / CEDIS</label>
+                        <input type="text" id="admin-company-subtitle" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-semibold">
+                    </div>
+                </div>
+                <div class="mt-4 flex justify-end">
+                    <button onclick="saveBranding()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl transition">
+                        Guardar Identidad
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. GESTIÓN DE RUTAS Y VENDEDORES -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">2. Catálogo Editable de Rutas y Vendedores</h2>
+                        <p class="text-xs text-slate-500">Modifica códigos de ruta o asigna suplencias al instante.</p>
+                    </div>
+                    <button onclick="addRouteRow()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm rounded-xl transition self-start sm:self-auto">
+                        + Agregar Ruta
+                    </button>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                                <th class="py-2.5 px-3">Código / Nombre de Ruta</th>
+                                <th class="py-2.5 px-3">Vendedor Asignado</th>
+                                <th class="py-2.5 px-3 text-center w-20">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-routes-tbody" class="divide-y divide-slate-100">
+                            <!-- Filas editables -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-4 flex justify-end">
+                    <button onclick="saveRoutes()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl transition">
+                        Guardar Cambios de Rutas
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. PONDERACIONES Y SEMÁFORO -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Pesos de los 4 Bloques -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-1">3. Ponderación de Bloques (Suma = 100%)</h2>
+                        <p class="text-xs text-slate-500 mb-4">Ajusta la importancia estratégica de cada pilar de servicio.</p>
+                        
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <label class="text-sm font-semibold text-slate-700">Bloque 1: Portafolio y Variedad (%)</label>
+                                <input type="number" id="weight-b1" min="0" max="100" oninput="validateWeightsUI()" class="w-24 h-10 px-3 rounded-xl border border-slate-300 text-right font-bold text-sm">
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <label class="text-sm font-semibold text-slate-700">Bloque 2: Disciplina de Ruta (%)</label>
+                                <input type="number" id="weight-b2" min="0" max="100" oninput="validateWeightsUI()" class="w-24 h-10 px-3 rounded-xl border border-slate-300 text-right font-bold text-sm">
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <label class="text-sm font-semibold text-slate-700">Bloque 3: Ejecución en Tienda (%)</label>
+                                <input type="number" id="weight-b3" min="0" max="100" oninput="validateWeightsUI()" class="w-24 h-10 px-3 rounded-xl border border-slate-300 text-right font-bold text-sm">
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <label class="text-sm font-semibold text-slate-700">Bloque 4: Servicio y Trato (%)</label>
+                                <input type="number" id="weight-b4" min="0" max="100" oninput="validateWeightsUI()" class="w-24 h-10 px-3 rounded-xl border border-slate-300 text-right font-bold text-sm">
+                            </div>
+                        </div>
+
+                        <div class="mt-4 p-3 rounded-xl flex items-center justify-between font-bold text-sm" id="weight-sum-banner">
+                            <span>Suma Total:</span>
+                            <span id="weight-sum-value">100%</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap gap-2 justify-end">
+                        <button onclick="recalculateHistoricalAudits()" class="px-4 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold rounded-xl transition">
+                            Recalcular Historial
+                        </button>
+                        <button id="btn-save-weights" onclick="saveWeights()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl transition disabled:opacity-40 disabled:cursor-not-allowed">
+                            Guardar Pesos
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Umbrales Semáforo y Textos de Plan -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-1">4. Umbrales de Semáforo y Coaching</h2>
+                        <p class="text-xs text-slate-500 mb-4">Define los cortes de calificación y guías para el supervisor.</p>
+
+                        <div class="grid grid-cols-2 gap-3 mb-4">
+                            <div>
+                                <label class="block text-xs font-bold text-emerald-700 mb-1">Mínimo VERDE (pts)</label>
+                                <input type="number" id="thresh-green" min="1" max="100" class="w-full h-10 px-3 rounded-xl border border-emerald-300 bg-emerald-50/50 font-bold text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-amber-700 mb-1">Mínimo AMARILLO (pts)</label>
+                                <input type="number" id="thresh-yellow" min="1" max="99" class="w-full h-10 px-3 rounded-xl border border-amber-300 bg-amber-50/50 font-bold text-sm">
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-emerald-700 uppercase">Acción Nivel Verde</label>
+                                <input type="text" id="plan-text-green" class="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-amber-700 uppercase">Acción Nivel Amarillo</label>
+                                <input type="text" id="plan-text-yellow" class="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-rose-700 uppercase">Acción Nivel Rojo</label>
+                                <input type="text" id="plan-text-red" class="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex justify-end">
+                        <button onclick="saveThresholds()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl transition">
+                            Guardar Semáforo
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. RESPALDO, EXPORTACIÓN E HISTORIAL -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">5. Exportación, Respaldo e Historial Completo</h2>
+                        <p class="text-xs text-slate-500">Descarga tus datos para Excel o sincroniza entre dispositivos mediante JSON.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportToCSV()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+                            <span>📊</span> Exportar CSV (Excel)
+                        </button>
+                        <button onclick="exportJSON()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center gap-1.5">
+                            <span>⬇️</span> Respaldo JSON Completo
+                        </button>
+                        <label class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold rounded-xl cursor-pointer transition flex items-center gap-1.5">
+                            <span>⬆️</span> Importar JSON
+                            <input type="file" id="import-json-input" accept=".json" onchange="importJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Buscador de Historial -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <input type="text" id="history-search" oninput="renderHistoryTable()" placeholder="🔎 Buscar por tienda, ruta o vendedor..." class="w-full sm:w-80 h-10 px-3.5 rounded-xl border border-slate-300 text-sm">
+                    <span class="text-xs font-semibold text-slate-500" id="history-count-label">0 registros encontrados</span>
+                </div>
+
+                <!-- Tabla Historial -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-96">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                            <tr>
+                                <th class="py-2.5 px-3">Fecha</th>
+                                <th class="py-2.5 px-3">Ruta / Vendedor</th>
+                                <th class="py-2.5 px-3">Tienda</th>
+                                <th class="py-2.5 px-3">Estatus</th>
+                                <th class="py-2.5 px-3 text-center">Calif.</th>
+                                <th class="py-2.5 px-3">Comentario Cliente</th>
+                                <th class="py-2.5 px-3 text-center">Borrar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                            <!-- Generado dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- NAVEGACIÓN MÓVIL INFERIOR (5 Pestañas Táctiles) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-40 px-1 py-1.5 shadow-2xl">
+        <div class="grid grid-cols-5 gap-0.5">
+            <button onclick="switchTab('captura')" id="mob-tab-captura" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">📋</span>
+                <span class="text-[10px] font-bold tracking-tight">Captura</span>
+            </button>
+            <button onclick="switchTab('dashboard')" id="mob-tab-dashboard" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">📊</span>
+                <span class="text-[10px] font-bold tracking-tight">Panel</span>
+            </button>
+            <button onclick="switchTab('semaforo')" id="mob-tab-semaforo" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">🚦</span>
+                <span class="text-[10px] font-bold tracking-tight">Semáforo</span>
+            </button>
+            <button onclick="switchTab('mapa')" id="mob-tab-mapa" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">📍</span>
+                <span class="text-[10px] font-bold tracking-tight">Mapa</span>
+            </button>
+            <button onclick="switchTab('admin')" id="mob-tab-admin" class="tab-btn-mob flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 transition">
+                <span class="text-base leading-none mb-1">⚙️</span>
+                <span class="text-[10px] font-bold tracking-tight">Admin</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL CRUD DE CLIENTE (ALTA Y EDICIÓN GEOLOCALIZADA) -->
+    <div id="client-crud-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 my-auto space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 id="client-modal-title" class="text-lg font-extrabold text-slate-900">Nuevo Cliente en Ruta</h3>
+                <button type="button" onclick="closeClientModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+            </div>
+
+            <form id="client-crud-form" onsubmit="saveClientForm(event)" class="space-y-3.5">
+                <input type="hidden" id="client-edit-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nombre de la Tienda *</label>
+                        <input type="text" id="client-form-store" required placeholder="Ej. Abarrotes El Puerto" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Encargado / Dueño</label>
+                        <input type="text" id="client-form-owner" placeholder="Ej. Sr. Juan Pérez" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Ruta Asignada *</label>
+                        <select id="client-form-route" required class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-semibold bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Teléfono / WhatsApp</label>
+                        <input type="tel" id="client-form-phone" placeholder="Ej. 6691234567" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Dirección / Referencia</label>
+                        <input type="text" id="client-form-address" placeholder="Calle, colonia y referencia" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Estatus</label>
+                        <select id="client-form-status" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                            <option value="Activo">Activo</option>
+                            <option value="Inactivo - Recuperación">Inactivo - Recup.</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700">Coordenadas GPS de la Tienda</span>
+                        <button type="button" onclick="captureGPSForClientForm()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">
+                            🎯 Capturar mi ubicación GPS actual
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Latitud</label>
+                            <input type="number" step="any" id="client-form-lat" placeholder="23.249400" class="w-full h-10 px-2.5 rounded-lg border border-slate-300 text-xs font-mono bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Longitud</label>
+                            <input type="number" step="any" id="client-form-lng" placeholder="-106.411100" class="w-full h-10 px-2.5 rounded-lg border border-slate-300 text-xs font-mono bg-white">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeClientModal()" class="w-1/3 py-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-sm">Cancelar</button>
+                    <button type="submit" class="w-2/3 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm">Guardar Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE RESULTADO DE AUDITORÍA / CONFIRMACIONES -->
+    <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div id="modal-icon" class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-inner"></div>
+            <div>
+                <h3 id="modal-title" class="text-xl font-extrabold text-slate-900"></h3>
+                <p id="modal-subtitle" class="text-sm text-slate-500 mt-1"></p>
+            </div>
+            <div id="modal-score-box" class="py-3 px-4 rounded-2xl border font-extrabold text-2xl"></div>
+            <div id="modal-detail" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+            <div id="modal-actions" class="pt-2 flex gap-2 justify-center"></div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICACIÓN FLOTANTE -->
+    <div id="toast" class="fixed top-20 right-4 z-50 hidden items-center space-x-2 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-sm font-semibold">
+        <span id="toast-icon">✅</span>
+        <span id="toast-msg">Operación exitosa</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ESTADO GLOBAL Y CONFIGURACIÓN POR DEFECTO (LOCALSTORAGE)
+        // =========================================================================
+        const STORAGE_KEY = 'autoventa_audit_app_v2';
+        const MAZATLAN_CENTER = [23.2494, -106.4111];
+
+        const DEFAULT_STATE = {
+            branding: {
+                companyName: 'Tonicol',
+                subtitle: 'Auditoría de Servicio - CEDIS Mazatlán'
+            },
+            routes: Array.from({ length: 8 }, (_, i) => ({
+                id: `r_${i + 1}`,
+                code: `Ruta ${i + 1}`,
+                seller: `Vendedor ${i + 1}`
+            })),
+            weights: {
+                b1: 30, // Portafolio y Variedad
+                b2: 25, // Disciplina de Ruta
+                b3: 30, // Ejecución en Tienda
+                b4: 15  // Servicio y Trato
+            },
+            thresholds: {
+                green: 85,
+                yellow: 70,
+                planGreen: 'Reconocimiento público en junta semanal y asignar meta de expansión de líneas premium.',
+                planYellow: 'Coaching 1 a 1: asignar cuota de colocación de 2 sabores nuevos en clientes activos y revisar ejecución.',
+                planRed: 'Acompañamiento obligatorio en ruta esta semana y plan correctivo inmediato con seguimiento diario.'
+            },
+            audits: [],
+            clients: [],
+            coachingTracking: {}
+        };
+
+        let appState = loadState();
+        let chartInstances = { routes: null, radar: null, questions: null, gap: null };
+        let fieldMap = null;
+        let markersLayer = null;
+        let supervisorCoords = null;
+        let supervisorMarker = null;
+        let radiusCircle = null;
+        let isMapFullscreen = false;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+                const parsed = JSON.parse(raw);
+                return {
+                    ...DEFAULT_STATE,
+                    ...parsed,
+                    branding: { ...DEFAULT_STATE.branding, ...(parsed.branding || {}) },
+                    weights: { ...DEFAULT_STATE.weights, ...(parsed.weights || {}) },
+                    thresholds: { ...DEFAULT_STATE.thresholds, ...(parsed.thresholds || {}) },
+                    routes: Array.isArray(parsed.routes) && parsed.routes.length ? parsed.routes : DEFAULT_STATE.routes,
+                    audits: Array.isArray(parsed.audits) ? parsed.audits : [],
+                    clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+                    coachingTracking: parsed.coachingTracking || {}
+                };
+            } catch (e) {
+                console.error('Error cargando LocalStorage:', e);
+                return JSON.parse(JSON.stringify(DEFAULT_STATE));
+            }
+        }
+
+        function importClientsSpreadsheet(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    let insertedCount = 0;
+                    let updatedCount = 0;
+                    let newRoutesCreated = 0;
+
+                    // Función auxiliar para detectar columnas sin importar mayúsculas o acentos
+                    const normalizeKey = (k) => String(k || '').toLowerCase()
+                        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+                    const findField = (rowObj, keywords) => {
+                        const keys = Object.keys(rowObj);
+                        for (const kw of keywords) {
+                            const found = keys.find(k => normalizeKey(k).includes(kw));
+                            if (found && rowObj[found] !== undefined && String(rowObj[found]).trim() !== '') {
+                                return String(rowObj[found]).trim();
+                            }
+                        }
+                        return '';
+                    };
+
+                    // Recorrer todas las hojas del libro Excel (por si vienen separadas por ruta)
+                    workbook.SheetNames.forEach(sheetName => {
+                        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+                        if (!rows.length) return;
+
+                        rows.forEach((row, idx) => {
+                            const storeName = findField(row, ['tienda', 'cliente', 'negocio', 'nombre', 'razon', 'establecimiento']);
+                            if (!storeName) return;
+
+                            const ownerName = findField(row, ['encargado', 'dueno', 'contacto', 'propietario']);
+                            let routeRaw = findField(row, ['ruta', 'route', 'zona']);
+                            if (!routeRaw && /ruta/i.test(sheetName)) routeRaw = sheetName;
+
+                            const phone = findField(row, ['tel', 'cel', 'whatsapp', 'movil']);
+                            const address = findField(row, ['dir', 'domicilio', 'calle', 'colonia', 'ubicacion', 'referencia']);
+                            const statusRaw = findField(row, ['estatus', 'estado', 'status', 'situacion']);
+                            const sellerRaw = findField(row, ['vendedor', 'preventa', 'chofer', 'agente']);
+
+                            // Coordenadas (soporta columnas separadas o columna combinada "lat, lng")
+                            let latStr = findField(row, ['latitud', 'lat', 'y']);
+                            let lngStr = findField(row, ['longitud', 'lng', 'lon', 'long', 'x']);
+                            const coordCombined = findField(row, ['coordenada', 'gps', 'ubicacion_gps']);
+
+                            if ((!latStr || !lngStr) && coordCombined && coordCombined.includes(',')) {
+                                const parts = coordCombined.split(',').map(p => p.trim());
+                                if (parts.length >= 2) {
+                                    latStr = parts[0];
+                                    lngStr = parts[1];
+                                }
+                            }
+
+                            const latNum = latStr !== '' && !isNaN(Number(latStr)) ? Number(latStr) : null;
+                            const lngNum = lngStr !== '' && !isNaN(Number(lngStr)) ? Number(lngStr) : null;
+
+                            // Vincular o crear automáticamente la Ruta si no existe (ej. Ruta 10, Ruta 13)
+                            let matchedRoute = appState.routes[0];
+                            if (routeRaw) {
+                                const cleanRouteNum = routeRaw.replace(/[^0-9a-z]/gi, '').toLowerCase();
+                                const foundRoute = appState.routes.find(r =>
+                                    r.code.toLowerCase() === routeRaw.toLowerCase() ||
+                                    r.code.replace(/[^0-9a-z]/gi, '').toLowerCase() === cleanRouteNum
+                                );
+                                if (foundRoute) {
+                                    matchedRoute = foundRoute;
+                                    if (sellerRaw && foundRoute.seller.startsWith('Vendedor ')) {
+                                        foundRoute.seller = sellerRaw;
+                                    }
+                                } else {
+                                    const formattedCode = /^\d+$/.test(routeRaw) ? `Ruta ${routeRaw}` : routeRaw;
+                                    matchedRoute = {
+                                        id: 'r_imp_' + Date.now() + '_' + newRoutesCreated,
+                                        code: formattedCode,
+                                        seller: sellerRaw || `Vendedor ${routeRaw}`
+                                    };
+                                    appState.routes.push(matchedRoute);
+                                    newRoutesCreated++;
+                                }
+                            }
+
+                            const statusNormalized = /inact|baja|recup|susp/i.test(statusRaw)
+                                ? 'Inactivo - Recuperación'
+                                : 'Activo';
+
+                            // Actualizar cliente existente (Upsert) o insertar nuevo
+                            const existingIdx = appState.clients.findIndex(
+                                c => c.storeName.toLowerCase() === storeName.toLowerCase()
+                            );
+
+                            if (existingIdx !== -1) {
+                                const prev = appState.clients[existingIdx];
+                                appState.clients[existingIdx] = {
+                                    ...prev,
+                                    ownerName: ownerName || prev.ownerName,
+                                    routeId: routeRaw ? matchedRoute.id : prev.routeId,
+                                    phone: phone || prev.phone,
+                                    address: address || prev.address,
+                                    status: statusRaw ? statusNormalized : prev.status,
+                                    lat: latNum !== null ? latNum : prev.lat,
+                                    lng: lngNum !== null ? lngNum : prev.lng
+                                };
+                                updatedCount++;
+                            } else {
+                                appState.clients.unshift({
+                                    id: 'cli_imp_' + Date.now() + '_' + idx + '_' + insertedCount,
+                                    storeName,
+                                    ownerName,
+                                    routeId: matchedRoute.id,
+                                    phone,
+                                    address,
+                                    status: statusNormalized,
+                                    lat: latNum,
+                                    lng: lngNum
+                                });
+                                insertedCount++;
+                            }
+                        });
+                    });
+
+                    saveState();
+                    syncUIWithState();
+                    renderClientsAndMap();
+
+                    // Centrar el mapa automáticamente donde haya clientes con coordenadas válidas
+                    const firstWithCoords = appState.clients.find(c => c.lat && c.lng);
+                    if (firstWithCoords && fieldMap) {
+                        fieldMap.setView([Number(firstWithCoords.lat), Number(firstWithCoords.lng)], 13);
+                    }
+
+                    showToast(`Importación lista: ${insertedCount} nuevos, ${updatedCount} actualizados`, '📊');
+                } catch (err) {
+                    console.error('Error importando Excel/CSV:', err);
+                    showToast('Error al leer el archivo Excel/CSV', '❌');
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                showToast('Error guardando en memoria local', '⚠️');
+            }
+        }
+
+        // =========================================================================
+        // INICIALIZACIÓN Y NAVEGACIÓN
+        // =========================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            updateClock();
+            setInterval(updateClock, 30000);
+            syncUIWithState();
+            switchTab('captura');
+
+            // Escuchar tecla ESC para salir de pantalla completa en el mapa
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && isMapFullscreen) {
+                    toggleMapFullscreen(false);
+                }
+            });
+        });
+
+        function updateClock() {
+            const now = new Date();
+            const formatted = now.toLocaleDateString('es-MX', {
+                day: '2-digit', month: 'short', year: 'numeric'
+            }) + ' • ' + now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+            const el = document.getElementById('live-datetime');
+            if (el) el.textContent = formatted;
+        }
+
+        function switchTab(tabName) {
+            // Ocultar vistas
+            document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            // Estilos Desktop
+            document.querySelectorAll('.tab-btn-desk').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-slate-950');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-800');
+            });
+            const deskBtn = document.getElementById(`desk-tab-${tabName}`);
+            if (deskBtn) {
+                deskBtn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+                deskBtn.classList.add('bg-amber-500', 'text-slate-950');
+            }
+
+            // Estilos Móvil
+            document.querySelectorAll('.tab-btn-mob').forEach(btn => {
+                btn.classList.remove('bg-amber-500/20', 'text-amber-400');
+                btn.classList.add('text-slate-400');
+            });
+            const mobBtn = document.getElementById(`mob-tab-${tabName}`);
+            if (mobBtn) {
+                mobBtn.classList.remove('text-slate-400');
+                mobBtn.classList.add('bg-amber-500/20', 'text-amber-400');
+            }
+
+            // Renderizar datos específicos de la pestaña
+            if (tabName === 'captura') updateStoreDatalist();
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'semaforo') renderSemaforoTab();
+            if (tabName === 'mapa') {
+                initFieldMap();
+                renderClientsAndMap();
+                setTimeout(() => { if (fieldMap) fieldMap.invalidateSize(); }, 150);
+            }
+            if (tabName === 'admin') renderAdminTab();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function syncUIWithState() {
+            // Encabezado
+            document.getElementById('header-company-name').textContent = appState.branding.companyName;
+            document.getElementById('header-company-subtitle').textContent = appState.branding.subtitle;
+            const initial = (appState.branding.companyName || 'T').trim().charAt(0).toUpperCase();
+            document.getElementById('header-logo-initial').textContent = initial;
+            document.title = `${appState.branding.companyName} | Auditoría y Mapa en Campo`;
+
+            // Pesos en Captura
+            document.getElementById('label-weight-b1').textContent = `Peso: ${appState.weights.b1}%`;
+            document.getElementById('label-weight-b2').textContent = `Peso: ${appState.weights.b2}%`;
+            document.getElementById('label-weight-b3').textContent = `Peso: ${appState.weights.b3}%`;
+            document.getElementById('label-weight-b4').textContent = `Peso: ${appState.weights.b4}%`;
+
+            // Selectores de Rutas (Captura, Dashboard, Mapa y Modal Cliente)
+            const auditRouteSelect = document.getElementById('audit-route');
+            const filterRouteSelect = document.getElementById('filter-route');
+            const mapRouteSelect = document.getElementById('map-filter-route');
+            const clientFormRouteSelect = document.getElementById('client-form-route');
+
+            const currentFilterVal = filterRouteSelect.value;
+            const currentMapRouteVal = mapRouteSelect ? mapRouteSelect.value : 'ALL';
+
+            auditRouteSelect.innerHTML = '';
+            filterRouteSelect.innerHTML = '<option value="ALL">Todas las Rutas</option>';
+            if (mapRouteSelect) mapRouteSelect.innerHTML = '<option value="ALL">Todas las Rutas</option>';
+            if (clientFormRouteSelect) clientFormRouteSelect.innerHTML = '';
+
+            appState.routes.forEach(r => {
+                const label = `${r.code} — ${r.seller}`;
+                [auditRouteSelect, filterRouteSelect, mapRouteSelect, clientFormRouteSelect].forEach(sel => {
+                    if (!sel) return;
+                    const opt = document.createElement('option');
+                    opt.value = r.id;
+                    opt.textContent = label;
+                    sel.appendChild(opt);
+                });
+            });
+
+            if (currentFilterVal) filterRouteSelect.value = currentFilterVal;
+            if (mapRouteSelect && currentMapRouteVal) mapRouteSelect.value = currentMapRouteVal;
+            updateStoreDatalist();
+        }
+
+        // =========================================================================
+        // PESTAÑA 1: CAPTURA EN CAMPO, AUTOCOMPLETADO Y MOTOR DE CÁLCULO
+        // =========================================================================
+        function updateStoreDatalist() {
+            const routeId = document.getElementById('audit-route').value;
+            const datalist = document.getElementById('clients-datalist');
+            if (!datalist) return;
+            datalist.innerHTML = '';
+
+            // Mostrar primero clientes de la ruta seleccionada y luego el resto
+            const sortedClients = [...appState.clients].sort((a, b) => {
+                if (a.routeId === routeId && b.routeId !== routeId) return -1;
+                if (a.routeId !== routeId && b.routeId === routeId) return 1;
+                return a.storeName.localeCompare(b.storeName);
+            });
+
+            sortedClients.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.storeName;
+                const rObj = appState.routes.find(r => r.id === c.routeId);
+                opt.label = `${rObj ? rObj.code : ''} • ${c.status}`;
+                datalist.appendChild(opt);
+            });
+        }
+
+        function onStoreInputSelect() {
+            const val = document.getElementById('audit-store').value.trim().toLowerCase();
+            const matched = appState.clients.find(c => c.storeName.toLowerCase() === val);
+            if (matched) {
+                document.getElementById('audit-client-id').value = matched.id;
+                document.getElementById('audit-route').value = matched.routeId;
+                const statusRadio = document.querySelector(`input[name="clientStatus"][value="${matched.status}"]`);
+                if (statusRadio) statusRadio.checked = true;
+            } else {
+                document.getElementById('audit-client-id').value = '';
+            }
+        }
+
+        function setStars(count) {
+            document.getElementById('p10-value').value = count;
+            const labels = ['', '1 ★ - Muy malo', '2 ★ - Deficiente', '3 ★ - Regular', '4 ★ - Bueno', '5 ★ - Excelente'];
+            document.getElementById('star-label').textContent = labels[count];
+            const buttons = document.querySelectorAll('#star-container .star-btn');
+            buttons.forEach((btn, idx) => {
+                if (idx < count) {
+                    btn.classList.remove('text-slate-300');
+                    btn.classList.add('star-active');
+                } else {
+                    btn.classList.add('text-slate-300');
+                    btn.classList.remove('star-active');
+                }
+            });
+        }
+
+        function calculateAuditScores(answers, weights = appState.weights) {
+            // Bloque 1: P1, P2 (0 a 100)
+            const b1Score = (Number(answers.p1) + Number(answers.p2)) / 2;
+
+            // Bloque 2: P3, P4 (0 a 100)
+            const b2Score = (Number(answers.p3) + Number(answers.p4)) / 2;
+
+            // Bloque 3: P5, P6 (puede ser 'NA'), P7
+            let b3Items = [Number(answers.p5), Number(answers.p7)];
+            if (answers.p6 !== 'NA') {
+                b3Items.push(Number(answers.p6));
+            }
+            const b3Score = b3Items.reduce((a, b) => a + b, 0) / b3Items.length;
+
+            // Bloque 4: P8, P9, P10 (1 a 5 estrellas -> * 20)
+            const p10Pct = Number(answers.p10) * 20;
+            const b4Score = (Number(answers.p8) + Number(answers.p9) + p10Pct) / 3;
+
+            // Calificación Final Ponderada
+            const totalScore = (
+                (b1Score * weights.b1) +
+                (b2Score * weights.b2) +
+                (b3Score * weights.b3) +
+                (b4Score * weights.b4)
+            ) / 100;
+
+            return {
+                b1: Number(b1Score.toFixed(1)),
+                b2: Number(b2Score.toFixed(1)),
+                b3: Number(b3Score.toFixed(1)),
+                b4: Number(b4Score.toFixed(1)),
+                total: Number(totalScore.toFixed(1))
+            };
+        }
+
+        function handleAuditSubmit(e) {
+            e.preventDefault();
+            const p10Val = document.getElementById('p10-value').value;
+            if (!p10Val) {
+                showToast('Por favor califica con estrellas (P10)', '⭐');
+                return;
+            }
+
+            const form = e.target;
+            const formData = new FormData(form);
+            const routeId = document.getElementById('audit-route').value;
+            const routeObj = appState.routes.find(r => r.id === routeId) || { id: routeId, code: 'Ruta', seller: 'Vendedor' };
+            const storeNameInput = document.getElementById('audit-store').value.trim();
+            const clientStatusVal = formData.get('clientStatus');
+
+            // Verificar o registrar automáticamente tienda en Base de Clientes
+            let clientId = document.getElementById('audit-client-id').value;
+            let existingClient = appState.clients.find(c => c.id === clientId || c.storeName.toLowerCase() === storeNameInput.toLowerCase());
+            if (!existingClient) {
+                existingClient = {
+                    id: 'cli_' + Date.now(),
+                    storeName: storeNameInput,
+                    ownerName: '',
+                    routeId: routeObj.id,
+                    phone: '',
+                    address: 'Registrado desde captura en campo',
+                    status: clientStatusVal,
+                    lat: supervisorCoords ? supervisorCoords.lat : null,
+                    lng: supervisorCoords ? supervisorCoords.lng : null
+                };
+                appState.clients.unshift(existingClient);
+            } else {
+                existingClient.status = clientStatusVal;
+                existingClient.routeId = routeObj.id;
+            }
+
+            const answers = {
+                p1: formData.get('p1'),
+                p2: formData.get('p2'),
+                p3: formData.get('p3'),
+                p4: formData.get('p4'),
+                p5: formData.get('p5'),
+                p6: formData.get('p6'),
+                p7: formData.get('p7'),
+                p8: formData.get('p8'),
+                p9: formData.get('p9'),
+                p10: p10Val
+            };
+
+            const scores = calculateAuditScores(answers);
+            const now = new Date();
+
+            const auditRecord = {
+                id: 'aud_' + Date.now(),
+                clientId: existingClient.id,
+                timestamp: now.toISOString(),
+                dateStr: now.toISOString().split('T')[0],
+                routeId: routeObj.id,
+                routeCode: routeObj.code,
+                sellerName: routeObj.seller,
+                storeName: storeNameInput,
+                clientStatus: clientStatusVal,
+                answers,
+                scores,
+                comment: document.getElementById('audit-comment').value.trim()
+            };
+
+            appState.audits.unshift(auditRecord);
+            saveState();
+
+            // Mostrar Alerta Visual con Semáforo
+            showAuditResultModal(auditRecord);
+
+            // Limpiar formulario
+            form.reset();
+            document.getElementById('audit-client-id').value = '';
+            document.getElementById('p10-value').value = '';
+            document.getElementById('star-label').textContent = 'Selecciona estrellas';
+            document.querySelectorAll('#star-container .star-btn').forEach(b => {
+                b.classList.add('text-slate-300');
+                b.classList.remove('star-active');
+            });
+            updateClock();
+        }
+
+        function getTrafficLightInfo(score) {
+            if (score >= appState.thresholds.green) {
+                return {
+                    level: 'VERDE',
+                    label: 'Excelencia Operativa',
+                    bgClass: 'bg-emerald-100 border-emerald-300 text-emerald-800',
+                    badgeClass: 'bg-emerald-500 text-white',
+                    hex: '#10b981',
+                    icon: '🟢'
+                };
+            } else if (score >= appState.thresholds.yellow) {
+                return {
+                    level: 'AMARILLO',
+                    label: 'Vendedor Despachador / Atención Media',
+                    bgClass: 'bg-amber-100 border-amber-300 text-amber-800',
+                    badgeClass: 'bg-amber-500 text-slate-950',
+                    hex: '#f59e0b',
+                    icon: '🟡'
+                };
+            } else {
+                return {
+                    level: 'ROJO',
+                    label: 'Alerta Crítica de Servicio',
+                    bgClass: 'bg-rose-100 border-rose-300 text-rose-800',
+                    badgeClass: 'bg-rose-600 text-white',
+                    hex: '#e11d48',
+                    icon: '🔴'
+                };
+            }
+        }
+
+        function showAuditResultModal(record) {
+            const tl = getTrafficLightInfo(record.scores.total);
+            document.getElementById('modal-icon').textContent = tl.icon;
+            document.getElementById('modal-icon').className = `w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl shadow-inner ${tl.bgClass}`;
+            document.getElementById('modal-title').textContent = `Semáforo ${tl.level}`;
+            document.getElementById('modal-subtitle').textContent = `${record.storeName} (${record.routeCode})`;
+            
+            const scoreBox = document.getElementById('modal-score-box');
+            scoreBox.textContent = `${record.scores.total} / 100 pts`;
+            scoreBox.className = `py-3 px-4 rounded-2xl border font-extrabold text-3xl ${tl.bgClass}`;
+
+            document.getElementById('modal-detail').innerHTML = `
+                <strong>Desglose:</strong> Portafolio ${record.scores.b1}% • Disciplina ${record.scores.b2}% • Ejecución ${record.scores.b3}% • Servicio ${record.scores.b4}%
+            `;
+
+            document.getElementById('modal-actions').innerHTML = `
+                <button onclick="closeModal()" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm transition">
+                    Registrar Siguiente Tienda
+                </button>
+            `;
+
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // =========================================================================
+        // PESTAÑA 2: DASHBOARD ANALÍTICO PROFUNDO (CHART.JS)
+        // =========================================================================
+        function resetDashboardFilters() {
+            document.getElementById('filter-route').value = 'ALL';
+            document.getElementById('filter-status').value = 'ALL';
+            document.getElementById('filter-date-start').value = '';
+            document.getElementById('filter-date-end').value = '';
+            renderDashboard();
+        }
+
+        function getFilteredAudits() {
+            const routeFilter = document.getElementById('filter-route').value;
+            const statusFilter = document.getElementById('filter-status').value;
+            const startDate = document.getElementById('filter-date-start').value;
+            const endDate = document.getElementById('filter-date-end').value;
+
+            return appState.audits.filter(a => {
+                if (routeFilter !== 'ALL' && a.routeId !== routeFilter) return false;
+                if (statusFilter !== 'ALL' && a.clientStatus !== statusFilter) return false;
+                if (startDate && a.dateStr < startDate) return false;
+                if (endDate && a.dateStr > endDate) return false;
+                return true;
+            });
+        }
+
+        function renderDashboard() {
+            const filtered = getFilteredAudits();
+            const allAudits = appState.audits;
+
+            // 1. CÁLCULO DE KPIS
+            const total = filtered.length;
+            const activeCount = filtered.filter(a => a.clientStatus === 'Activo').length;
+            const inactiveCount = total - activeCount;
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-total-sub').textContent = `${activeCount} Activas • ${inactiveCount} Inactivas`;
+
+            if (total === 0) {
+                document.getElementById('kpi-avg-score').textContent = '0.0';
+                document.getElementById('kpi-avg-score').className = 'text-2xl sm:text-3xl font-extrabold text-slate-400 mt-1';
+                document.getElementById('kpi-score-badge').textContent = 'Sin registros';
+                document.getElementById('kpi-variety').textContent = '0%';
+                document.getElementById('kpi-cold-visit').textContent = '0%';
+                document.getElementById('kpi-peps-cooler').textContent = '0%';
+            } else {
+                const avgScore = filtered.reduce((acc, a) => acc + a.scores.total, 0) / total;
+                const tl = getTrafficLightInfo(avgScore);
+                const scoreEl = document.getElementById('kpi-avg-score');
+                scoreEl.textContent = avgScore.toFixed(1);
+                scoreEl.style.color = tl.hex;
+                const badgeEl = document.getElementById('kpi-score-badge');
+                badgeEl.textContent = `${tl.icon} Nivel ${tl.level}`;
+                badgeEl.style.color = tl.hex;
+
+                // % Cobertura Variedad (P1 == 100)
+                const varietyPct = (filtered.filter(a => Number(a.answers.p1) === 100).length / total) * 100;
+                document.getElementById('kpi-variety').textContent = `${Math.round(varietyPct)}%`;
+
+                // % Efectividad Visita en Frío (P4 == 100)
+                const coldVisitPct = (filtered.filter(a => Number(a.answers.p4) === 100).length / total) * 100;
+                document.getElementById('kpi-cold-visit').textContent = `${Math.round(coldVisitPct)}%`;
+
+                // % Cumplimiento PEPS y Enfriador
+                let pepsCoolerSum = 0;
+                filtered.forEach(a => {
+                    const p7 = Number(a.answers.p7);
+                    const p6 = a.answers.p6 === 'NA' ? p7 : Number(a.answers.p6);
+                    pepsCoolerSum += (p6 + p7) / 2;
+                });
+                document.getElementById('kpi-peps-cooler').textContent = `${Math.round(pepsCoolerSum / total)}%`;
+            }
+
+            // 2. GRÁFICA DE BARRAS: RANKING POR RUTA
+            renderRoutesBarChart(filtered);
+
+            // 3. GRÁFICA DE RADAR: 4 BLOQUES (FILTRADO VS GENERAL)
+            renderBlocksRadarChart(filtered, allAudits);
+
+            // 4. GRÁFICA HORIZONTAL: P1 A P10 DE MENOR A MAYOR
+            renderQuestionsHorizontalChart(filtered);
+
+            // 5. COMPARATIVA ACTIVOS VS INACTIVOS
+            renderStatusGapChart(filtered);
+        }
+
+        function renderRoutesBarChart(filteredData) {
+            const ctx = document.getElementById('chart-routes').getContext('2d');
+            if (chartInstances.routes) chartInstances.routes.destroy();
+
+            const routeStats = appState.routes.map(r => {
+                const items = filteredData.filter(a => a.routeId === r.id);
+                const avg = items.length ? (items.reduce((s, a) => s + a.scores.total, 0) / items.length) : 0;
+                return {
+                    label: r.code,
+                    seller: r.seller,
+                    avg: Number(avg.toFixed(1)),
+                    count: items.length,
+                    color: items.length ? getTrafficLightInfo(avg).hex : '#cbd5e1'
+                };
+            }).sort((a, b) => b.avg - a.avg);
+
+            chartInstances.routes = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: routeStats.map(r => r.label),
+                    datasets: [{
+                        label: 'Calificación Promedio',
+                        data: routeStats.map(r => r.avg),
+                        backgroundColor: routeStats.map(r => r.color),
+                        borderRadius: 8,
+                        maxBarThickness: 38
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                afterLabel: (context) => {
+                                    const stat = routeStats[context.dataIndex];
+                                    return `Vendedor: ${stat.seller} (${stat.count} aud.)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, max: 100, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function renderBlocksRadarChart(filteredData, allData) {
+            const ctx = document.getElementById('chart-radar').getContext('2d');
+            if (chartInstances.radar) chartInstances.radar.destroy();
+
+            const calcAvgBlocks = (arr) => {
+                if (!arr.length) return [0, 0, 0, 0];
+                return [
+                    Number((arr.reduce((s, a) => s + a.scores.b1, 0) / arr.length).toFixed(1)),
+                    Number((arr.reduce((s, a) => s + a.scores.b2, 0) / arr.length).toFixed(1)),
+                    Number((arr.reduce((s, a) => s + a.scores.b3, 0) / arr.length).toFixed(1)),
+                    Number((arr.reduce((s, a) => s + a.scores.b4, 0) / arr.length).toFixed(1))
+                ];
+            };
+
+            const filteredAvg = calcAvgBlocks(filteredData);
+            const generalAvg = calcAvgBlocks(allData);
+
+            chartInstances.radar = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Portafolio', 'Disciplina', 'Ejecución', 'Servicio'],
+                    datasets: [
+                        {
+                            label: 'Selección Actual',
+                            data: filteredAvg,
+                            backgroundColor: 'rgba(245, 158, 11, 0.25)',
+                            borderColor: '#d97706',
+                            borderWidth: 2.5,
+                            pointBackgroundColor: '#d97706'
+                        },
+                        {
+                            label: 'Promedio CEDIS',
+                            data: generalAvg,
+                            backgroundColor: 'rgba(15, 23, 42, 0.08)',
+                            borderColor: '#64748b',
+                            borderDash: [5, 5],
+                            borderWidth: 2,
+                            pointBackgroundColor: '#64748b'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { stepSize: 25, backdropColor: 'transparent', font: { size: 10 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function renderQuestionsHorizontalChart(filteredData) {
+            const ctx = document.getElementById('chart-questions').getContext('2d');
+            if (chartInstances.questions) chartInstances.questions.destroy();
+
+            const qDefs = [
+                { key: 'p1', label: 'P1. Exhibición Variedad' },
+                { key: 'p2', label: 'P2. Empuje Portafolio' },
+                { key: 'p3', label: 'P3. Puntualidad Ruta' },
+                { key: 'p4', label: 'P4. Visita en Frío' },
+                { key: 'p5', label: 'P5. Producto Visible' },
+                { key: 'p6', label: 'P6. Estado Enfriador' },
+                { key: 'p7', label: 'P7. Rotación PEPS' },
+                { key: 'p8', label: 'P8. POP y Precios' },
+                { key: 'p9', label: 'P9. Nota y Cobro' },
+                { key: 'p10', label: 'P10. Trato Amable' }
+            ];
+
+            const qStats = qDefs.map(q => {
+                let validCount = 0;
+                let sum = 0;
+                filteredData.forEach(a => {
+                    const val = a.answers[q.key];
+                    if (val !== 'NA' && val !== undefined) {
+                        validCount++;
+                        sum += q.key === 'p10' ? Number(val) * 20 : Number(val);
+                    }
+                });
+                const pct = validCount ? Math.round(sum / validCount) : 0;
+                return { label: q.label, pct };
+            }).sort((a, b) => a.pct - b.pct); // Ordenado de menor a mayor (cuello de botella arriba)
+
+            chartInstances.questions = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: qStats.map(q => q.label),
+                    datasets: [{
+                        label: '% Cumplimiento',
+                        data: qStats.map(q => q.pct),
+                        backgroundColor: qStats.map(q => q.pct < 70 ? '#e11d48' : (q.pct < 85 ? '#f59e0b' : '#10b981')),
+                        borderRadius: 6,
+                        barThickness: 18
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, max: 100, grid: { color: '#f1f5f9' } },
+                        y: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } }
+                    }
+                }
+            });
+        }
+
+        function renderStatusGapChart(filteredData) {
+            const ctx = document.getElementById('chart-status-gap').getContext('2d');
+            if (chartInstances.gap) chartInstances.gap.destroy();
+
+            const actives = filteredData.filter(a => a.clientStatus === 'Activo');
+            const inactives = filteredData.filter(a => a.clientStatus !== 'Activo');
+
+            const avgAct = actives.length ? Number((actives.reduce((s, a) => s + a.scores.total, 0) / actives.length).toFixed(1)) : 0;
+            const avgInact = inactives.length ? Number((inactives.reduce((s, a) => s + a.scores.total, 0) / inactives.length).toFixed(1)) : 0;
+
+            chartInstances.gap = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Clientes Activos', 'Inactivos (Recup.)'],
+                    datasets: [{
+                        data: [avgAct, avgInact],
+                        backgroundColor: ['#10b981', '#e11d48'],
+                        borderRadius: 10,
+                        maxBarThickness: 55
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, max: 100 },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            const insightEl = document.getElementById('gap-insight');
+            if (!actives.length || !inactives.length) {
+                insightEl.textContent = 'Registra auditorías tanto en clientes Activos como Inactivos para medir la brecha de abandono.';
+            } else {
+                const diff = (avgAct - avgInact).toFixed(1);
+                insightEl.innerHTML = diff > 0
+                    ? `⚠️ Los clientes inactivos recibieron <strong>${diff} pts menos</strong> de calidad de servicio que los activos.`
+                    : `✅ La atención en clientes de recuperación mantiene un nivel competitivo (${avgInact} pts).`;
+            }
+        }
+
+        // =========================================================================
+        // PESTAÑA 3: SEMÁFORO Y PLANES DE ACCIÓN 1 A 1
+        // =========================================================================
+        function renderSemaforoTab() {
+            document.getElementById('legend-green').textContent = `Verde ≥ ${appState.thresholds.green}`;
+            document.getElementById('legend-yellow').textContent = `Amarillo ${appState.thresholds.yellow}-${appState.thresholds.green - 1}`;
+            document.getElementById('legend-red').textContent = `Rojo < ${appState.thresholds.yellow}`;
+
+            const tbody = document.getElementById('semaforo-table-body');
+            const cardsGrid = document.getElementById('action-cards-grid');
+            tbody.innerHTML = '';
+            cardsGrid.innerHTML = '';
+
+            appState.routes.forEach(route => {
+                const routeAudits = appState.audits.filter(a => a.routeId === route.id);
+                const count = routeAudits.length;
+
+                if (count === 0) {
+                    tbody.innerHTML += `
+                        <tr class="text-slate-400">
+                            <td class="py-3 px-4 font-bold text-slate-700">${route.code}</td>
+                            <td class="py-3 px-4">${route.seller}</td>
+                            <td class="py-3 px-4 text-center">0</td>
+                            <td class="py-3 px-4 text-center">—</td>
+                            <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500">Sin Auditar</span></td>
+                            <td class="py-3 px-4 text-xs">Pendiente de visitas en campo</td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                const avgTotal = routeAudits.reduce((s, a) => s + a.scores.total, 0) / count;
+                const blocks = [
+                    { name: 'Portafolio y Variedad', val: routeAudits.reduce((s, a) => s + a.scores.b1, 0) / count },
+                    { name: 'Disciplina de Ruta', val: routeAudits.reduce((s, a) => s + a.scores.b2, 0) / count },
+                    { name: 'Ejecución en Tienda', val: routeAudits.reduce((s, a) => s + a.scores.b3, 0) / count },
+                    { name: 'Servicio y Trato', val: routeAudits.reduce((s, a) => s + a.scores.b4, 0) / count }
+                ];
+                blocks.sort((a, b) => a.val - b.val);
+                const weakest = blocks[0];
+                const tl = getTrafficLightInfo(avgTotal);
+
+                // Fila en tabla
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-extrabold text-slate-900">${route.code}</td>
+                        <td class="py-3 px-4 font-medium text-slate-700">${route.seller}</td>
+                        <td class="py-3 px-4 text-center font-bold">${count}</td>
+                        <td class="py-3 px-4 text-center font-extrabold text-base" style="color:${tl.hex}">${avgTotal.toFixed(1)}</td>
+                        <td class="py-3 px-4">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold ${tl.badgeClass}">
+                                ${tl.icon} ${tl.level}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-xs font-semibold text-slate-700">
+                            ${weakest.name} <span class="text-rose-600 font-bold">(${Math.round(weakest.val)}%)</span>
+                        </td>
+                    </tr>
+                `;
+
+                // Acción recomendada según nivel
+                let recommendedAction = appState.thresholds.planGreen;
+                if (tl.level === 'AMARILLO') recommendedAction = appState.thresholds.planYellow;
+                if (tl.level === 'ROJO') recommendedAction = appState.thresholds.planRed;
+
+                const tracking = appState.coachingTracking[route.id] || { checked: false, notes: '' };
+
+                // Tarjeta de Plan de Acción
+                cardsGrid.innerHTML += `
+                    <div class="bg-white rounded-2xl border-2 p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4" style="border-color: ${tl.hex}40">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">${route.code}</span>
+                                    <h4 class="text-base sm:text-lg font-extrabold text-slate-900">${route.seller}</h4>
+                                </div>
+                                <div class="text-right">
+                                    <span class="px-3 py-1 rounded-full text-xs font-extrabold ${tl.badgeClass}">${tl.level} • ${avgTotal.toFixed(1)} pts</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 p-2.5 rounded-xl text-xs font-bold ${tl.bgClass}">
+                                Estatus: ${tl.level} — ${tl.label}
+                            </div>
+
+                            <div class="mt-3 space-y-2 text-xs sm:text-sm">
+                                <p class="text-slate-700">
+                                    <strong class="text-rose-600">🎯 Foco Rojo Específico:</strong> Debilidad principal en <strong>${weakest.name}</strong> (${Math.round(weakest.val)}% de cumplimiento).
+                                </p>
+                                <p class="text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                                    <strong class="text-slate-900 block mb-0.5">📋 Acción Recomendada para el Supervisor:</strong>
+                                    ${recommendedAction}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                            <label class="flex items-center space-x-2.5 cursor-pointer select-none">
+                                <input type="checkbox" ${tracking.checked ? 'checked' : ''} onchange="updateCoachingTracking('${route.id}', 'checked', this.checked)" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-xs sm:text-sm font-bold ${tracking.checked ? 'text-emerald-700 line-through' : 'text-slate-800'}">
+                                    Retroalimentación 1 a 1 ejecutada esta semana
+                                </span>
+                            </label>
+                            <input type="text" value="${tracking.notes.replace(/"/g, '&quot;')}" onchange="updateCoachingTracking('${route.id}', 'notes', this.value)" placeholder="Notas o compromiso acordado con el vendedor..." class="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs bg-slate-50 focus:bg-white">
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function updateCoachingTracking(routeId, field, value) {
+            if (!appState.coachingTracking[routeId]) {
+                appState.coachingTracking[routeId] = { checked: false, notes: '' };
+            }
+            appState.coachingTracking[routeId][field] = value;
+            saveState();
+            if (field === 'checked') renderSemaforoTab();
+            showToast('Seguimiento guardado', '✅');
+        }
+
+        // =========================================================================
+        // PESTAÑA 5: BASE DE CLIENTES, MAPA LEAFLET Y RADAR DE 200 METROS
+        // =========================================================================
+        function initFieldMap() {
+            if (fieldMap) return;
+            const mapEl = document.getElementById('field-map');
+            if (!mapEl) return;
+
+            fieldMap = L.map('field-map', {
+                center: MAZATLAN_CENTER,
+                zoom: 13,
+                zoomControl: true
+            });
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(fieldMap);
+
+            markersLayer = L.layerGroup().addTo(fieldMap);
+        }
+
+        // Fórmula de Haversine para calcular distancia exacta en metros entre dos coordenadas
+        function calculateHaversineMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371000; // Radio de la Tierra en metros
+            const toRad = (deg) => (deg * Math.PI) / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return Math.round(R * c);
+        }
+
+        function getClientLastAudit(client) {
+            return appState.audits.find(a =>
+                (a.clientId && a.clientId === client.id) ||
+                a.storeName.toLowerCase() === client.storeName.toLowerCase()
+            );
+        }
+
+        function locateSupervisorGPS(centerMap = true) {
+            if (!navigator.geolocation) {
+                showToast('Tu navegador no soporta GPS', '⚠️');
+                return;
+            }
+            showToast('Obteniendo ubicación GPS exacta...', '📡');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    supervisorCoords = {
+                        lat: Number(pos.coords.latitude.toFixed(6)),
+                        lng: Number(pos.coords.longitude.toFixed(6))
+                    };
+                    updateSupervisorMapLayer(centerMap);
+                    renderClientsAndMap();
+                    showToast('Ubicación GPS actualizada', '🎯');
+                },
+                (err) => {
+                    // Fallback inteligente a centro operativo Mazatlán si el usuario niega permisos en desktop
+                    supervisorCoords = { lat: MAZATLAN_CENTER[0], lng: MAZATLAN_CENTER[1] };
+                    updateSupervisorMapLayer(centerMap);
+                    renderClientsAndMap();
+                    showToast('GPS simulado en CEDIS Mazatlán (permiso denegado)', '📍');
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        }
+
+        function updateSupervisorMapLayer(centerMap = false) {
+            if (!fieldMap || !supervisorCoords) return;
+            const latLng = [supervisorCoords.lat, supervisorCoords.lng];
+
+            if (supervisorMarker) {
+                supervisorMarker.setLatLng(latLng);
+            } else {
+                const pulseIcon = L.divIcon({
+                    className: '',
+                    html: '<div class="gps-pulse-marker"></div>',
+                    iconSize: [18, 18],
+                    iconAnchor: [9, 9]
+                });
+                supervisorMarker = L.marker(latLng, { icon: pulseIcon, zIndexOffset: 1000 })
+                    .addTo(fieldMap)
+                    .bindPopup('<strong>📍 Tu Ubicación Actual</strong><br><span class="text-xs">Radio de cobertura: 200 m</span>');
+            }
+
+            if (radiusCircle) {
+                radiusCircle.setLatLng(latLng);
+            } else {
+                radiusCircle = L.circle(latLng, {
+                    radius: 200,
+                    color: '#2563eb',
+                    weight: 2,
+                    fillColor: '#3b82f6',
+                    fillOpacity: 0.14
+                }).addTo(fieldMap);
+            }
+
+            if (centerMap) {
+                fieldMap.setView(latLng, 16);
+            }
+        }
+
+        function onToggle200mFilter() {
+            const isChecked = document.getElementById('toggle-radius-200').checked;
+            if (isChecked && !supervisorCoords) {
+                locateSupervisorGPS(true);
+            } else {
+                renderClientsAndMap();
+            }
+        }
+
+        function renderClientsAndMap() {
+            const searchQuery = (document.getElementById('client-search-input')?.value || '').toLowerCase();
+            const routeFilter = document.getElementById('map-filter-route')?.value || 'ALL';
+            const statusFilter = document.getElementById('map-filter-status')?.value || 'ALL';
+            const only200m = document.getElementById('toggle-radius-200')?.checked || false;
+
+            const enrichedClients = appState.clients.map(c => {
+                const lastAudit = getClientLastAudit(c);
+                const distanceMeters = (supervisorCoords && c.lat && c.lng)
+                    ? calculateHaversineMeters(supervisorCoords.lat, supervisorCoords.lng, Number(c.lat), Number(c.lng))
+                    : null;
+                return { ...c, lastAudit, distanceMeters };
+            });
+
+            // Filtrado
+            const filtered = enrichedClients.filter(c => {
+                if (routeFilter !== 'ALL' && c.routeId !== routeFilter) return false;
+                if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
+                if (only200m && (c.distanceMeters === null || c.distanceMeters > 200)) return false;
+                if (searchQuery) {
+                    const haystack = `${c.storeName} ${c.ownerName} ${c.address} ${c.phone}`.toLowerCase();
+                    if (!haystack.includes(searchQuery)) return false;
+                }
+                return true;
+            });
+
+            // Ordenar por distancia si hay GPS activo
+            if (supervisorCoords) {
+                filtered.sort((a, b) => (a.distanceMeters ?? 999999) - (b.distanceMeters ?? 999999));
+            }
+
+            // Actualizar contador de proximidad 200m
+            const nearbyClients = enrichedClients
+                .filter(c => c.distanceMeters !== null && c.distanceMeters <= 200)
+                .sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+            const counterLabel = document.getElementById('nearby-counter-label');
+            const nearbyPanel = document.getElementById('nearby-panel');
+            const nearbyList = document.getElementById('nearby-cards-list');
+
+            if (supervisorCoords) {
+                counterLabel.textContent = `📡 ${nearbyClients.length} tiendas a ≤ 200m`;
+                nearbyPanel.classList.remove('hidden');
+                document.getElementById('nearby-badge-count').textContent = `${nearbyClients.length} en rango`;
+                nearbyList.innerHTML = nearbyClients.length
+                    ? nearbyClients.map(c => `
+                        <div class="bg-blue-900/70 border border-blue-700/80 rounded-xl p-3 flex items-center justify-between gap-2">
+                            <div class="overflow-hidden">
+                                <div class="font-bold text-xs sm:text-sm truncate">${c.storeName}</div>
+                                <div class="text-[11px] text-blue-200 font-semibold">A ${c.distanceMeters} metros • ${c.status}</div>
+                            </div>
+                            <button onclick="startAuditForClient('${c.id}')" class="shrink-0 px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-lg transition">
+                                Auditar
+                            </button>
+                        </div>
+                    `).join('')
+                    : `<div class="text-xs text-blue-200 col-span-full">No hay clientes registrados dentro de 200 metros de tu posición actual.</div>`;
+            } else {
+                counterLabel.textContent = 'GPS inactivo';
+                nearbyPanel.classList.add('hidden');
+            }
+
+            // Renderizar pines en Leaflet
+            if (fieldMap && markersLayer) {
+                markersLayer.clearLayers();
+                filtered.forEach(c => {
+                    if (!c.lat || !c.lng) return;
+                    const routeObj = appState.routes.find(r => r.id === c.routeId);
+                    let pinColor = '#64748b'; // Gris: Sin auditar
+                    let scoreText = 'Sin auditoría previa';
+
+                    if (c.lastAudit) {
+                        const tl = getTrafficLightInfo(c.lastAudit.scores.total);
+                        pinColor = tl.hex;
+                        scoreText = `Última calif: <strong>${c.lastAudit.scores.total} pts</strong> (${tl.level})`;
+                    }
+
+                    const isInside200 = c.distanceMeters !== null && c.distanceMeters <= 200;
+                    const markerHtml = `
+                        <div style="
+                            width: ${isInside200 ? '24px' : '18px'};
+                            height: ${isInside200 ? '24px' : '18px'};
+                            background: ${pinColor};
+                            border: ${isInside200 ? '3px solid #2563eb' : '2.5px solid #ffffff'};
+                            border-radius: 50%;
+                            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+                        "></div>
+                    `;
+
+                    const icon = L.divIcon({
+                        className: '',
+                        html: markerHtml,
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    });
+
+                    const distLine = c.distanceMeters !== null
+                        ? `<div style="color:#1d4ed8;font-weight:700;font-size:11px;margin-top:2px;">📏 Distancia: ${c.distanceMeters} m</div>`
+                        : '';
+
+                    const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
+
+                    const popupHtml = `
+                        <div style="min-width:195px;font-family:Inter,sans-serif;">
+                            <div style="font-weight:800;font-size:13px;color:#0f172a;">${c.storeName}</div>
+                            <div style="font-size:11px;color:#475569;">${routeObj ? routeObj.code + ' (' + routeObj.seller + ')' : ''}</div>
+                            <div style="font-size:11px;margin-top:4px;">${scoreText}</div>
+                            ${distLine}
+                            <div style="display:flex;gap:6px;margin-top:8px;">
+                                <button onclick="startAuditForClient('${c.id}')" style="flex:1;background:#f59e0b;color:#0f172a;font-weight:800;font-size:11px;padding:6px 8px;border-radius:8px;border:none;cursor:pointer;">
+                                    📋 Auditar ahora
+                                </button>
+                                <a href="${navUrl}" target="_blank" rel="noopener" style="background:#0f172a;color:#ffffff;font-weight:700;font-size:11px;padding:6px 8px;border-radius:8px;text-decoration:none;">
+                                    🧭 Ir
+                                </a>
+                            </div>
+                        </div>
+                    `;
+
+                    L.marker([Number(c.lat), Number(c.lng)], { icon })
+                        .bindPopup(popupHtml)
+                        .addTo(markersLayer);
+                });
+            }
+
+            // Renderizar Tarjetas del Directorio
+            const grid = document.getElementById('clients-cards-grid');
+            document.getElementById('clients-count-label').textContent = `${filtered.length} clientes mostrados`;
+
+            if (!filtered.length) {
+                grid.innerHTML = `<div class="col-span-full py-8 text-center text-slate-400 text-xs">No se encontraron clientes con los filtros actuales. Agrega uno nuevo o carga los datos Demo.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(c => {
+                const routeObj = appState.routes.find(r => r.id === c.routeId);
+                const tl = c.lastAudit ? getTrafficLightInfo(c.lastAudit.scores.total) : null;
+                const badgeHtml = tl
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tl.badgeClass}">${c.lastAudit.scores.total} pts</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Sin auditar</span>`;
+
+                const distBadge = c.distanceMeters !== null
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.distanceMeters <= 200 ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'}">📏 ${c.distanceMeters} m</span>`
+                    : '';
+
+                return `
+                    <div class="border border-slate-200 rounded-2xl p-3.5 bg-slate-50/50 hover:bg-white transition flex flex-col justify-between space-y-3">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <h4 class="font-extrabold text-sm text-slate-900 leading-snug">${c.storeName}</h4>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${distBadge}
+                                    ${badgeHtml}
+                                </div>
+                            </div>
+                            <p class="text-xs font-semibold text-amber-700 mt-0.5">${routeObj ? `${routeObj.code} • ${routeObj.seller}` : 'Sin ruta'}</p>
+                            <div class="mt-2 space-y-1 text-xs text-slate-600">
+                                ${c.ownerName ? `<div>👤 ${c.ownerName}</div>` : ''}
+                                ${c.phone ? `<div>📞 ${c.phone}</div>` : ''}
+                                ${c.address ? `<div class="truncate" title="${c.address}">📍 ${c.address}</div>` : ''}
+                                <div class="text-[11px] font-mono text-slate-400">
+                                    ${c.lat && c.lng ? `GPS: ${Number(c.lat).toFixed(4)}, ${Number(c.lng).toFixed(4)}` : '⚠️ Sin coordenadas GPS'}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-200/80 flex items-center gap-1.5">
+                            <button onclick="startAuditForClient('${c.id}')" class="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs rounded-xl transition">
+                                📋 Auditar
+                            </button>
+                            ${c.lat && c.lng ? `
+                                <button onclick="focusClientOnMap('${c.id}')" class="px-2.5 py-2 bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-xs rounded-xl transition" title="Ver en mapa">
+                                    🗺️
+                                </button>
+                            ` : ''}
+                            <button onclick="openClientModal('${c.id}')" class="px-2.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs rounded-xl transition" title="Editar cliente">
+                                ✏️
+                            </button>
+                            <button onclick="deleteClient('${c.id}')" class="px-2.5 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs rounded-xl transition" title="Eliminar cliente">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function startAuditForClient(clientId) {
+            const client = appState.clients.find(c => c.id === clientId);
+            if (!client) return;
+
+            if (isMapFullscreen) toggleMapFullscreen(false);
+            switchTab('captura');
+
+            document.getElementById('audit-route').value = client.routeId;
+            updateStoreDatalist();
+            document.getElementById('audit-store').value = client.storeName;
+            document.getElementById('audit-client-id').value = client.id;
+
+            const statusRadio = document.querySelector(`input[name="clientStatus"][value="${client.status}"]`);
+            if (statusRadio) statusRadio.checked = true;
+
+            showToast(`Auditando: ${client.storeName}`, '📋');
+        }
+
+        function focusClientOnMap(clientId) {
+            const client = appState.clients.find(c => c.id === clientId);
+            if (!client || !client.lat || !client.lng || !fieldMap) return;
+            fieldMap.setView([Number(client.lat), Number(client.lng)], 17);
+            document.getElementById('map-wrapper').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // PANTALLA COMPLETA DEL MAPA + ESC
+        function toggleMapFullscreen(forceState = null) {
+            const wrapper = document.getElementById('map-wrapper');
+            const mapDiv = document.getElementById('field-map');
+            const textEl = document.getElementById('fullscreen-text');
+            const iconEl = document.getElementById('fullscreen-icon');
+
+            isMapFullscreen = forceState !== null ? forceState : !isMapFullscreen;
+
+            if (isMapFullscreen) {
+                wrapper.classList.add('map-fullscreen');
+                mapDiv.classList.remove('h-[380px]', 'sm:h-[460px]');
+                mapDiv.classList.add('h-full');
+                textEl.textContent = 'Salir (ESC)';
+                iconEl.textContent = '✕';
+            } else {
+                wrapper.classList.remove('map-fullscreen');
+                mapDiv.classList.add('h-[380px]', 'sm:h-[460px]');
+                mapDiv.classList.remove('h-full');
+                textEl.textContent = 'Pantalla Completa';
+                iconEl.textContent = '⛶';
+            }
+
+            setTimeout(() => {
+                if (fieldMap) fieldMap.invalidateSize();
+            }, 150);
+        }
+
+        // DESCARGA DE TESELAS (TILES) DE MAPA PARA MODO OFFLINE
+        async function downloadOfflineMapTiles() {
+            if (!fieldMap) return;
+            if (!('caches' in window)) {
+                showToast('Tu navegador no soporta Cache API para mapas offline', '⚠️');
+                return;
+            }
+
+            const bounds = fieldMap.getBounds();
+            const currentZoom = Math.min(Math.max(fieldMap.getZoom(), 13), 16);
+            const zooms = [currentZoom, Math.min(currentZoom + 1, 17)];
+
+            const lon2tile = (lon, zoom) => Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
+            const lat2tile = (lat, zoom) => Math.floor(
+                ((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) *
+                Math.pow(2, zoom)
+            );
+
+            const tileUrls = [];
+            zooms.forEach(z => {
+                const minX = lon2tile(bounds.getWest(), z);
+                const maxX = lon2tile(bounds.getEast(), z);
+                const minY = lat2tile(bounds.getNorth(), z);
+                const maxY = lat2tile(bounds.getSouth(), z);
+
+                for (let x = minX; x <= maxX; x++) {
+                    for (let y = minY; y <= maxY; y++) {
+                        if (tileUrls.length < 120) {
+                            tileUrls.push(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`);
+                        }
+                    }
+                }
+            });
+
+            const box = document.getElementById('offline-download-box');
+            const bar = document.getElementById('offline-progress-bar');
+            const pctText = document.getElementById('offline-pct-text');
+            const statusText = document.getElementById('offline-status-text');
+
+            box.classList.remove('hidden');
+            bar.style.width = '0%';
+            statusText.textContent = `Descargando ${tileUrls.length} cuadrantes de mapa...`;
+
+            try {
+                const cache = await caches.open('osm-field-tiles-v1');
+                let completed = 0;
+
+                for (const url of tileUrls) {
+                    try {
+                        const req = new Request(url, { mode: 'no-cors' });
+                        const res = await fetch(req);
+                        await cache.put(req, res);
+                    } catch (_) {
+                        // Continuar con siguientes teselas si alguna falla
+                    }
+                    completed++;
+                    const pct = Math.round((completed / tileUrls.length) * 100);
+                    bar.style.width = `${pct}%`;
+                    pctText.textContent = `${pct}%`;
+                }
+
+                statusText.textContent = '✅ Zona guardada en caché para consulta sin internet';
+                document.getElementById('offline-ready-badge').classList.remove('hidden');
+                showToast('Mapa offline descargado correctamente', '📥');
+                setTimeout(() => box.classList.add('hidden'), 3500);
+            } catch (e) {
+                box.classList.add('hidden');
+                showToast('Error al descargar teselas offline', '⚠️');
+            }
+        }
+
+        // MODAL CRUD CLIENTES
+        function openClientModal(clientId = null) {
+            const modal = document.getElementById('client-crud-modal');
+            const form = document.getElementById('client-crud-form');
+            form.reset();
+
+            if (clientId) {
+                const c = appState.clients.find(item => item.id === clientId);
+                if (!c) return;
+                document.getElementById('client-modal-title').textContent = 'Editar Cliente en Ruta';
+                document.getElementById('client-edit-id').value = c.id;
+                document.getElementById('client-form-store').value = c.storeName;
+                document.getElementById('client-form-owner').value = c.ownerName || '';
+                document.getElementById('client-form-route').value = c.routeId;
+                document.getElementById('client-form-phone').value = c.phone || '';
+                document.getElementById('client-form-address').value = c.address || '';
+                document.getElementById('client-form-status').value = c.status || 'Activo';
+                document.getElementById('client-form-lat').value = c.lat || '';
+                document.getElementById('client-form-lng').value = c.lng || '';
+            } else {
+                document.getElementById('client-modal-title').textContent = 'Nuevo Cliente en Ruta';
+                document.getElementById('client-edit-id').value = '';
+                if (supervisorCoords) {
+                    document.getElementById('client-form-lat').value = supervisorCoords.lat;
+                    document.getElementById('client-form-lng').value = supervisorCoords.lng;
+                }
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeClientModal() {
+            const modal = document.getElementById('client-crud-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function captureGPSForClientForm() {
+            if (!navigator.geolocation) {
+                showToast('GPS no disponible en este dispositivo', '⚠️');
+                return;
+            }
+            showToast('Capturando coordenadas GPS...', '📡');
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = Number(pos.coords.latitude.toFixed(6));
+                    const lng = Number(pos.coords.longitude.toFixed(6));
+                    document.getElementById('client-form-lat').value = lat;
+                    document.getElementById('client-form-lng').value = lng;
+                    supervisorCoords = { lat, lng };
+                    updateSupervisorMapLayer(false);
+                    showToast('Coordenadas exactas capturadas', '📍');
+                },
+                () => {
+                    // Fallback Mazatlán con ligera variación si no hay permiso GPS
+                    const lat = Number((MAZATLAN_CENTER[0] + (Math.random() - 0.5) * 0.002).toFixed(6));
+                    const lng = Number((MAZATLAN_CENTER[1] + (Math.random() - 0.5) * 0.002).toFixed(6));
+                    document.getElementById('client-form-lat').value = lat;
+                    document.getElementById('client-form-lng').value = lng;
+                    showToast('Coordenadas de referencia asignadas', '📍');
+                },
+                { enableHighAccuracy: true, timeout: 7000 }
+            );
+        }
+
+        function saveClientForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById('client-edit-id').value;
+            const latVal = document.getElementById('client-form-lat').value;
+            const lngVal = document.getElementById('client-form-lng').value;
+
+            const clientData = {
+                id: editId || 'cli_' + Date.now(),
+                storeName: document.getElementById('client-form-store').value.trim(),
+                ownerName: document.getElementById('client-form-owner').value.trim(),
+                routeId: document.getElementById('client-form-route').value,
+                phone: document.getElementById('client-form-phone').value.trim(),
+                address: document.getElementById('client-form-address').value.trim(),
+                status: document.getElementById('client-form-status').value,
+                lat: latVal !== '' ? Number(latVal) : null,
+                lng: lngVal !== '' ? Number(lngVal) : null
+            };
+
+            if (editId) {
+                const idx = appState.clients.findIndex(c => c.id === editId);
+                if (idx !== -1) appState.clients[idx] = clientData;
+            } else {
+                appState.clients.unshift(clientData);
+            }
+
+            saveState();
+            updateStoreDatalist();
+            closeClientModal();
+            renderClientsAndMap();
+            showToast('Cliente guardado en cartera', '✅');
+        }
+
+        function deleteClient(clientId) {
+            appState.clients = appState.clients.filter(c => c.id !== clientId);
+            saveState();
+            updateStoreDatalist();
+            renderClientsAndMap();
+            showToast('Cliente eliminado del directorio', '🗑️');
+        }
+
+        function exportClientsCSV() {
+            if (!appState.clients.length) {
+                showToast('No hay clientes registrados para exportar', '⚠️');
+                return;
+            }
+            const headers = ['Tienda', 'Encargado', 'Ruta', 'Vendedor', 'Telefono', 'Direccion', 'Estatus', 'Latitud', 'Longitud'];
+            const escapeCSV = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+            const rows = appState.clients.map(c => {
+                const rObj = appState.routes.find(r => r.id === c.routeId);
+                return [
+                    c.storeName,
+                    c.ownerName,
+                    rObj ? rObj.code : '',
+                    rObj ? rObj.seller : '',
+                    c.phone,
+                    c.address,
+                    c.status,
+                    c.lat ?? '',
+                    c.lng ?? ''
+                ].map(escapeCSV).join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Clientes_Ruta_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Catálogo de clientes exportado', '📊');
+        }
+
+        function importClientsCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const lines = e.target.result.split(/\r?\n/).filter(l => l.trim());
+                if (lines.length < 2) {
+                    showToast('El archivo CSV no contiene registros', '⚠️');
+                    return;
+                }
+                let importedCount = 0;
+                for (let i = 1; i < lines.length; i++) {
+                    const cols = lines[i].split(',').map(col => col.replace(/^"|"$/g, '').trim());
+                    if (!cols[0]) continue;
+                    const matchedRoute = appState.routes.find(r => r.code.toLowerCase() === (cols[2] || '').toLowerCase()) || appState.routes[0];
+                    appState.clients.unshift({
+                        id: 'cli_imp_' + Date.now() + '_' + i,
+                        storeName: cols[0],
+                        ownerName: cols[1] || '',
+                        routeId: matchedRoute.id,
+                        phone: cols[4] || '',
+                        address: cols[5] || '',
+                        status: cols[6] === 'Inactivo - Recuperación' ? 'Inactivo - Recuperación' : 'Activo',
+                        lat: cols[7] ? Number(cols[7]) : null,
+                        lng: cols[8] ? Number(cols[8]) : null
+                    });
+                    importedCount++;
+                }
+                saveState();
+                updateStoreDatalist();
+                renderClientsAndMap();
+                showToast(`${importedCount} clientes importados`, '✅');
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================================
+        // PESTAÑA 4: ADMINISTRACIÓN Y CONFIGURACIÓN TOTAL
+        // =========================================================================
+        function renderAdminTab() {
+            // Identidad
+            document.getElementById('admin-company-name').value = appState.branding.companyName;
+            document.getElementById('admin-company-subtitle').value = appState.branding.subtitle;
+
+            // Rutas
+            renderAdminRoutesTable();
+
+            // Pesos
+            document.getElementById('weight-b1').value = appState.weights.b1;
+            document.getElementById('weight-b2').value = appState.weights.b2;
+            document.getElementById('weight-b3').value = appState.weights.b3;
+            document.getElementById('weight-b4').value = appState.weights.b4;
+            validateWeightsUI();
+
+            // Umbrales
+            document.getElementById('thresh-green').value = appState.thresholds.green;
+            document.getElementById('thresh-yellow').value = appState.thresholds.yellow;
+            document.getElementById('plan-text-green').value = appState.thresholds.planGreen;
+            document.getElementById('plan-text-yellow').value = appState.thresholds.planYellow;
+            document.getElementById('plan-text-red').value = appState.thresholds.planRed;
+
+            // Historial
+            renderHistoryTable();
+        }
+
+        function saveBranding() {
+            const name = document.getElementById('admin-company-name').value.trim();
+            const sub = document.getElementById('admin-company-subtitle').value.trim();
+            if (!name) {
+                showToast('El nombre de la empresa no puede estar vacío', '⚠️');
+                return;
+            }
+            appState.branding.companyName = name;
+            appState.branding.subtitle = sub;
+            saveState();
+            syncUIWithState();
+            showToast('Identidad actualizada en toda la app', '🏢');
+        }
+
+        function renderAdminRoutesTable() {
+            const tbody = document.getElementById('admin-routes-tbody');
+            tbody.innerHTML = '';
+            appState.routes.forEach((r, idx) => {
+                tbody.innerHTML += `
+                    <tr data-route-id="${r.id}">
+                        <td class="p-2">
+                            <input type="text" value="${r.code.replace(/"/g, '&quot;')}" class="route-code-input w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold">
+                        </td>
+                        <td class="p-2">
+                            <input type="text" value="${r.seller.replace(/"/g, '&quot;')}" class="route-seller-input w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs sm:text-sm">
+                        </td>
+                        <td class="p-2 text-center">
+                            <button type="button" onclick="removeRouteRow(${idx})" class="p-2 text-rose-600 hover:bg-rose-50 rounded-lg font-bold text-xs" title="Eliminar ruta">
+                                🗑️
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function addRouteRow() {
+            const nextNum = appState.routes.length + 1;
+            appState.routes.push({
+                id: 'r_' + Date.now(),
+                code: `Ruta ${nextNum}`,
+                seller: `Vendedor ${nextNum}`
+            });
+            renderAdminRoutesTable();
+        }
+
+        function removeRouteRow(index) {
+            if (appState.routes.length <= 1) {
+                showToast('Debe existir al menos una ruta activa', '⚠️');
+                return;
+            }
+            appState.routes.splice(index, 1);
+            renderAdminRoutesTable();
+        }
+
+        function saveRoutes() {
+            const rows = document.querySelectorAll('#admin-routes-tbody tr');
+            const updatedRoutes = [];
+            rows.forEach(tr => {
+                const id = tr.getAttribute('data-route-id');
+                const code = tr.querySelector('.route-code-input').value.trim() || 'Ruta Sin Nombre';
+                const seller = tr.querySelector('.route-seller-input').value.trim() || 'Vendedor Asignado';
+                updatedRoutes.push({ id, code, seller });
+            });
+            appState.routes = updatedRoutes;
+            saveState();
+            syncUIWithState();
+            showToast('Catálogo de rutas y vendedores guardado', '🚚');
+        }
+
+        function validateWeightsUI() {
+            const b1 = Number(document.getElementById('weight-b1').value) || 0;
+            const b2 = Number(document.getElementById('weight-b2').value) || 0;
+            const b3 = Number(document.getElementById('weight-b3').value) || 0;
+            const b4 = Number(document.getElementById('weight-b4').value) || 0;
+            const sum = b1 + b2 + b3 + b4;
+
+            const banner = document.getElementById('weight-sum-banner');
+            const valSpan = document.getElementById('weight-sum-value');
+            const saveBtn = document.getElementById('btn-save-weights');
+
+            valSpan.textContent = `${sum}%`;
+            if (sum === 100) {
+                banner.className = 'mt-4 p-3 rounded-xl flex items-center justify-between font-bold text-sm bg-emerald-100 text-emerald-800';
+                saveBtn.disabled = false;
+            } else {
+                banner.className = 'mt-4 p-3 rounded-xl flex items-center justify-between font-bold text-sm bg-rose-100 text-rose-800';
+                saveBtn.disabled = true;
+            }
+            return sum === 100;
+        }
+
+        function saveWeights() {
+            if (!validateWeightsUI()) return;
+            appState.weights = {
+                b1: Number(document.getElementById('weight-b1').value),
+                b2: Number(document.getElementById('weight-b2').value),
+                b3: Number(document.getElementById('weight-b3').value),
+                b4: Number(document.getElementById('weight-b4').value)
+            };
+            saveState();
+            syncUIWithState();
+            showToast('Ponderaciones actualizadas al 100%', '⚖️');
+        }
+
+        function recalculateHistoricalAudits() {
+            if (!validateWeightsUI()) {
+                showToast('Los pesos deben sumar 100% antes de recalcular', '⚠️');
+                return;
+            }
+            saveWeights();
+            appState.audits.forEach(audit => {
+                audit.scores = calculateAuditScores(audit.answers, appState.weights);
+            });
+            saveState();
+            renderHistoryTable();
+            showToast(`${appState.audits.length} auditorías recalculadas`, '🔄');
+        }
+
+        function saveThresholds() {
+            const g = Number(document.getElementById('thresh-green').value);
+            const y = Number(document.getElementById('thresh-yellow').value);
+            if (y >= g) {
+                showToast('El umbral Amarillo debe ser menor que el Verde', '⚠️');
+                return;
+            }
+            appState.thresholds = {
+                green: g,
+                yellow: y,
+                planGreen: document.getElementById('plan-text-green').value.trim(),
+                planYellow: document.getElementById('plan-text-yellow').value.trim(),
+                planRed: document.getElementById('plan-text-red').value.trim()
+            };
+            saveState();
+            showToast('Parámetros de semáforo guardados', '🚦');
+        }
+
+        function renderHistoryTable() {
+            const query = (document.getElementById('history-search').value || '').toLowerCase();
+            const tbody = document.getElementById('history-table-body');
+            tbody.innerHTML = '';
+
+            const filtered = appState.audits.filter(a =>
+                a.storeName.toLowerCase().includes(query) ||
+                a.routeCode.toLowerCase().includes(query) ||
+                a.sellerName.toLowerCase().includes(query)
+            );
+
+            document.getElementById('history-count-label').textContent = `${filtered.length} registros encontrados`;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">No hay auditorías registradas con ese criterio.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(a => {
+                const tl = getTrafficLightInfo(a.scores.total);
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 whitespace-nowrap text-xs text-slate-600">${a.dateStr}</td>
+                        <td class="py-2.5 px-3">
+                            <div class="font-bold text-slate-800 text-xs">${a.routeCode}</div>
+                            <div class="text-[11px] text-slate-500">${a.sellerName}</div>
+                        </td>
+                        <td class="py-2.5 px-3 font-semibold text-slate-800">${a.storeName}</td>
+                        <td class="py-2.5 px-3">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.clientStatus === 'Activo' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                                ${a.clientStatus}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 text-center">
+                            <span class="px-2 py-0.5 rounded-full text-xs font-extrabold ${tl.badgeClass}">${a.scores.total}</span>
+                        </td>
+                        <td class="py-2.5 px-3 text-xs text-slate-600 max-w-xs truncate" title="${a.comment || ''}">
+                            ${a.comment || '—'}
+                        </td>
+                        <td class="py-2.5 px-3 text-center">
+                            <button onclick="deleteAudit('${a.id}')" class="text-rose-500 hover:text-rose-700 font-bold text-xs p-1">✕</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function deleteAudit(id) {
+            appState.audits = appState.audits.filter(a => a.id !== id);
+            saveState();
+            renderHistoryTable();
+            showToast('Registro eliminado', '🗑️');
+        }
+
+        // =========================================================================
+        // EXPORTACIÓN CSV (EXCEL) Y RESPALDO JSON
+        // =========================================================================
+        function exportToCSV() {
+            if (!appState.audits.length) {
+                showToast('No hay auditorías para exportar', '⚠️');
+                return;
+            }
+
+            const headers = [
+                'Empresa', 'Subtitulo/CEDIS', 'Fecha', 'Ruta', 'Vendedor', 'Tienda', 'Estatus Cliente',
+                'Calificacion Final', 'Bloque 1 Portafolio (%)', 'Bloque 2 Disciplina (%)',
+                'Bloque 3 Ejecucion (%)', 'Bloque 4 Servicio (%)',
+                'P1 Variedad', 'P2 Empuje', 'P3 Puntualidad', 'P4 Visita Frio',
+                'P5 Producto Visible', 'P6 Enfriador', 'P7 PEPS', 'P8 POP/Precios',
+                'P9 Nota/Cobro', 'P10 Estrellas', 'Necesidad del Cliente'
+            ];
+
+            const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+            const rows = appState.audits.map(a => [
+                appState.branding.companyName,
+                appState.branding.subtitle,
+                a.dateStr,
+                a.routeCode,
+                a.sellerName,
+                a.storeName,
+                a.clientStatus,
+                a.scores.total,
+                a.scores.b1,
+                a.scores.b2,
+                a.scores.b3,
+                a.scores.b4,
+                a.answers.p1,
+                a.answers.p2,
+                a.answers.p3,
+                a.answers.p4,
+                a.answers.p5,
+                a.answers.p6,
+                a.answers.p7,
+                a.answers.p8,
+                a.answers.p9,
+                a.answers.p10,
+                a.comment
+            ].map(escapeCSV).join(','));
+
+            // BOM UTF-8 para acentos en Excel
+            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const cleanCompany = appState.branding.companyName.replace(/[^a-z0-9]/gi, '_');
+            link.href = url;
+            link.download = `Reporte_Auditoria_${cleanCompany}_${new Date().toISOString().split('T')[0]}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast('Reporte CSV descargado', '📊');
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Respaldo_Auditoria_${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast('Respaldo JSON generado', '💾');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!imported.routes || !imported.audits) throw new Error('Formato inválido');
+                    appState = {
+                        ...DEFAULT_STATE,
+                        ...imported,
+                        clients: Array.isArray(imported.clients) ? imported.clients : []
+                    };
+                    saveState();
+                    syncUIWithState();
+                    renderAdminTab();
+                    showToast('Respaldo restaurado con éxito', '✅');
+                } catch (err) {
+                    showToast('Archivo JSON inválido o dañado', '❌');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================================
+        // UTILIDADES: TOAST Y DATOS DEMO PARA PRUEBAS RÁPIDAS
+        // =========================================================================
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            document.getElementById('toast-icon').textContent = icon;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        function loadDemoDataPrompt() {
+            document.getElementById('modal-icon').textContent = '🧪';
+            document.getElementById('modal-icon').className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl bg-amber-100 text-amber-800';
+            document.getElementById('modal-title').textContent = 'Cargar Datos de Demostración';
+            document.getElementById('modal-subtitle').textContent = 'Simulación de 24 auditorías y clientes geolocalizados';
+            document.getElementById('modal-score-box').textContent = '24 Tiendas GPS';
+            document.getElementById('modal-score-box').className = 'py-2 px-4 rounded-2xl border border-slate-200 bg-slate-50 font-extrabold text-2xl text-slate-800';
+            document.getElementById('modal-detail').textContent = 'Esto agregará clientes geolocalizados en Mazatlán (incluyendo tiendas dentro de un radio de 200 metros) y auditorías para explorar el Mapa, Dashboard y Planes de Acción.';
+            document.getElementById('modal-actions').innerHTML = `
+                <button onclick="closeModal()" class="w-1/2 py-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-sm">Cancelar</button>
+                <button onclick="generateDemoData()" class="w-1/2 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm">Cargar Demo</button>
+            `;
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function generateDemoData() {
+            const stores = [
+                { name: 'Abarrotes El Sol', owner: 'Don Carlos Ruiz', addr: 'Av. del Mar #110, Mazatlán', dLat: 0.0006, dLng: 0.0005 },
+                { name: 'Mini Súper La Palma', owner: 'Sra. Martha López', addr: 'Calle Carnaval #204, Centro', dLat: -0.0008, dLng: 0.0007 },
+                { name: 'Tienda Don Pepe', owner: 'José Luis Osuna', addr: 'Av. Gabriel Leyva #512', dLat: 0.0011, dLng: -0.0009 },
+                { name: 'Miscelánea Lupita', owner: 'Guadalupe TIRADO', addr: 'Col. Juárez Calle 2da #45', dLat: -0.0012, dLng: -0.0006 },
+                { name: 'Abarrotes Sinaloa', owner: 'Pedro Quintero', addr: 'Av. Ejército Mexicano #801', dLat: 0.0035, dLng: 0.0028 },
+                { name: 'Súper del Puerto', owner: 'Ana Sofía Beltrán', addr: 'Blvd. Emilio Barragán #330', dLat: -0.0042, dLng: 0.0031 },
+                { name: 'Comercial Mazatlán', owner: 'Roberto Lizárraga', addr: 'Av. Rafael Buelna #910', dLat: 0.0055, dLng: -0.0045 },
+                { name: 'Cremería San José', owner: 'Héctor Valdez', addr: 'Col. Sánchez Celis #120', dLat: -0.0060, dLng: -0.0038 },
+                { name: 'Depósito La Estrella', owner: 'Miguel Ángel Soto', addr: 'Av. Insurgentes #440', dLat: 0.0072, dLng: 0.0051 },
+                { name: 'Abarrotes El Pacífico', owner: 'Teresa Mendoza', addr: 'Calle Ángel Flores #615', dLat: -0.0025, dLng: 0.0062 },
+                { name: 'Tienda Las Palmas', owner: 'Fernando Zazueta', addr: 'Av. Camarón Sábalo #210', dLat: 0.0085, dLng: -0.0070 },
+                { name: 'Mini Súper Express', owner: 'Claudia Barraza', addr: 'Av. Juan Carrasco #705', dLat: -0.0051, dLng: 0.0074 }
+            ];
+            const comments = [
+                'Requiere cenefas de precios actualizadas en enfriador.',
+                'Quiere probar presentación familiar de 2L para fin de semana.',
+                'El vendedor llega muy tarde los jueves, a veces ya cerró.',
+                'Excelente servicio, siempre deja todo bien acomodado.',
+                'Falta surtido de sabores variados, solo trae el tradicional.',
+                'Enfriador con producto de la competencia en la parte baja.'
+            ];
+
+            const profiles = [
+                { p1: '100', p2: '100', p3: '100', p4: '100', p5: '100', p6: '100', p7: '100', p8: '100', p9: '100', p10: '5' }, // Verde
+                { p1: '0',   p2: '50',  p3: '100', p4: '100', p5: '100', p6: '100', p7: '50',  p8: '100', p9: '100', p10: '4' }, // Amarillo
+                { p1: '0',   p2: '0',   p3: '50',  p4: '0',   p5: '100', p6: '0',   p7: '0',   p8: '0',   p9: '100', p10: '3' }  // Rojo
+            ];
+
+            const today = new Date().toISOString().split('T')[0];
+            supervisorCoords = { lat: MAZATLAN_CENTER[0], lng: MAZATLAN_CENTER[1] };
+
+            for (let i = 0; i < 24; i++) {
+                const route = appState.routes[i % appState.routes.length];
+                const st = stores[i % stores.length];
+                const storeTitle = `${st.name} #${i + 1}`;
+                const profIdx = (i % appState.routes.length) < 3 ? 0 : ((i % appState.routes.length) < 6 ? 1 : 2);
+                const ans = { ...profiles[profIdx] };
+                const scores = calculateAuditScores(ans);
+                const isInactive = profIdx === 2 && i % 2 === 0;
+                const statusStr = isInactive ? 'Inactivo - Recuperación' : 'Activo';
+
+                const clientObj = {
+                    id: 'cli_demo_' + i,
+                    storeName: storeTitle,
+                    ownerName: st.owner,
+                    routeId: route.id,
+                    phone: `669${1000000 + i * 1357}`,
+                    address: st.addr,
+                    status: statusStr,
+                    lat: Number((MAZATLAN_CENTER[0] + st.dLat * (i < 12 ? 1 : 1.4)).toFixed(6)),
+                    lng: Number((MAZATLAN_CENTER[1] + st.dLng * (i < 12 ? 1 : 1.4)).toFixed(6))
+                };
+                appState.clients.unshift(clientObj);
+
+                appState.audits.unshift({
+                    id: 'demo_' + Date.now() + '_' + i,
+                    clientId: clientObj.id,
+                    timestamp: new Date().toISOString(),
+                    dateStr: today,
+                    routeId: route.id,
+                    routeCode: route.code,
+                    sellerName: route.seller,
+                    storeName: storeTitle,
+                    clientStatus: statusStr,
+                    answers: ans,
+                    scores,
+                    comment: comments[i % comments.length]
+                });
+            }
+
+            saveState();
+            updateStoreDatalist();
+            closeModal();
+            switchTab('mapa');
+            updateSupervisorMapLayer(true);
+            showToast('24 clientes y auditorías demo cargados', '🚀');
+        }
+    </script>
+</body>
+</html>
