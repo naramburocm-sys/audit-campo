@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Encuesta Rápida · Refrescos Tonicol</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            tonicol: {
+              gold: '#F5C518',
+              goldDark: '#D9A700',
+              red: '#8B0000',
+              redBright: '#B91C1C',
+              dark: '#1A1A1A',
+              bg: '#F4F5F7'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #F4F5F7;
+      color: #1A1A1A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.25s ease-out forwards;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start py-4 px-3 sm:py-8">
+
+  <main id="app-container" class="w-full max-w-md mx-auto">
+
+    <!-- Barra superior -->
+    <div class="flex items-center justify-between mb-3 px-1">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex h-2.5 w-2.5 rounded-full bg-tonicol-gold ring-2 ring-tonicol-red"></span>
+        <span id="top-brand-label" class="text-xs font-bold uppercase tracking-wider text-neutral-600">
+          Refrescos Tonicol · CEDIS Mazatlán
+        </span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button
+          id="btn-lock-editor"
+          type="button"
+          class="hidden text-xs font-semibold text-neutral-500 hover:text-tonicol-dark bg-white/80 hover:bg-white px-2.5 py-1.5 rounded-full border border-neutral-200 shadow-sm transition active:scale-95"
+          title="Bloquear panel con PIN"
+        >
+          Bloquear
+        </button>
+        <button
+          id="btn-toggle-editor"
+          type="button"
+          class="text-xs font-semibold text-neutral-500 hover:text-tonicol-red bg-white/80 hover:bg-white px-2.5 py-1.5 rounded-full border border-neutral-200 shadow-sm transition active:scale-95 flex items-center gap-1"
+          title="Abrir panel de edición y resultados"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span id="btn-toggle-editor-text">Editar encuesta</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ======================= -->
+    <!-- VISTA 1: ENCUESTA CLIENTE -->
+    <!-- ======================= -->
+    <section id="client-view" class="bg-white rounded-3xl shadow-lg border border-neutral-200/80 overflow-hidden animate-fade-up">
+      <div class="bg-tonicol-dark text-white px-5 pt-5 pb-4 relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-tonicol-gold/20 pointer-events-none"></div>
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="inline-flex items-center gap-1 bg-tonicol-gold text-tonicol-dark text-[11px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wide">
+            ⚡ Menos de 30 seg
+          </span>
+          <span id="client-version-badge" class="text-[11px] font-medium text-neutral-300 bg-white/10 px-2 py-0.5 rounded-full">
+            Etiqueta v1
+          </span>
+        </div>
+        <h1 id="client-title" class="text-xl font-extrabold leading-tight tracking-tight">
+          Tu opinión nos ayuda en ruta
+        </h1>
+        <p id="client-subtitle" class="text-xs text-neutral-300 mt-1">
+          Refrescos Tonicol · CEDIS Mazatlán
+        </p>
+      </div>
+
+      <form id="survey-form" class="p-5 space-y-6">
+        <!-- P1 -->
+        <div class="space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <label class="text-[15px] font-bold text-tonicol-dark leading-snug">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tonicol-gold text-tonicol-dark text-xs font-extrabold mr-1.5">1</span>
+              <span id="client-q1-text">¿Cómo calificas la calidad del servicio en tu última visita?</span>
+            </label>
+          </div>
+          <div id="p1-options" class="grid grid-cols-5 gap-2 pt-1" role="radiogroup" aria-label="Calidad del servicio"></div>
+          <div class="flex justify-between text-[11px] font-medium text-neutral-500 px-1">
+            <span>Muy malo</span>
+            <span>Excelente</span>
+          </div>
+        </div>
+
+        <hr class="border-neutral-100" />
+
+        <!-- P2 -->
+        <div class="space-y-3">
+          <label class="block text-[15px] font-bold text-tonicol-dark leading-snug">
+            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tonicol-gold text-tonicol-dark text-xs font-extrabold mr-1.5">2</span>
+            <span id="client-q2-text">¿Qué te parece la nueva etiqueta de Tonicol?</span>
+          </label>
+
+          <div id="client-image-wrapper" class="hidden relative rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-50 group cursor-pointer" role="button" tabindex="0" aria-label="Ampliar foto de la nueva etiqueta">
+            <img id="client-product-img" src="" alt="Nueva etiqueta de Tonicol" class="w-full max-h-64 object-contain bg-neutral-100 mx-auto" />
+            <div class="absolute bottom-2.5 right-2.5 bg-tonicol-dark/80 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 backdrop-blur-sm">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14zM11 8v6M8 11h6" />
+              </svg>
+              Toca para zoom
+            </div>
+          </div>
+
+          <div id="client-image-placeholder" class="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-4 text-center">
+            <p class="text-xs font-medium text-neutral-500">Sin foto cargada aún. Puedes subir la imagen de la nueva etiqueta desde <span class="font-bold text-tonicol-dark">Editar encuesta</span>.</p>
+          </div>
+
+          <div id="p2-options" class="grid grid-cols-1 gap-2.5 pt-1" role="radiogroup" aria-label="Opinión sobre nueva etiqueta"></div>
+        </div>
+
+        <!-- P3 -->
+        <div id="client-q3-section" class="space-y-2.5 pt-1">
+          <hr class="border-neutral-100 mb-5" />
+          <div class="flex items-center justify-between gap-2">
+            <label for="client-q3-input" class="text-[15px] font-bold text-tonicol-dark leading-snug">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-neutral-200 text-neutral-700 text-xs font-extrabold mr-1.5">3</span>
+              <span id="client-q3-text">¿Qué mejorarías del servicio o etiqueta?</span>
+              <span class="text-xs font-normal text-neutral-400 ml-1">(Opcional)</span>
+            </label>
+          </div>
+          <div class="relative">
+            <textarea
+              id="client-q3-input"
+              maxlength="120"
+              rows="2"
+              placeholder="Escribe un comentario breve..."
+              class="w-full rounded-2xl border-2 border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-sm text-tonicol-dark placeholder-neutral-400 focus:border-tonicol-gold focus:bg-white focus:outline-none transition resize-none"
+            ></textarea>
+            <div class="text-right text-[11px] font-semibold text-neutral-400 mt-1">
+              <span id="q3-char-count">0</span>/120
+            </div>
+          </div>
+        </div>
+
+        <div id="form-error" class="hidden rounded-xl bg-red-50 border border-red-200 text-tonicol-redBright text-xs font-semibold px-3 py-2.5 text-center">
+          Por favor selecciona tu respuesta en las preguntas obligatorias.
+        </div>
+
+        <button
+          id="btn-submit-survey"
+          type="submit"
+          class="w-full bg-tonicol-red hover:bg-tonicol-redBright text-white font-extrabold text-base py-4 rounded-2xl shadow-md shadow-red-900/20 active:scale-[0.98] transition flex items-center justify-center gap-2"
+        >
+          <span>Enviar respuesta</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+        </button>
+      </form>
+    </section>
+
+    <!-- ======================= -->
+    <!-- VISTA 2: AGRADECIMIENTO -->
+    <!-- ======================= -->
+    <section id="thankyou-view" class="hidden bg-white rounded-3xl shadow-lg border border-neutral-200/80 p-7 text-center animate-fade-up">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-tonicol-gold/25 flex items-center justify-center text-3xl">
+        🙌
+      </div>
+      <h2 class="text-2xl font-extrabold text-tonicol-dark tracking-tight">¡Gracias por tu tiempo!</h2>
+      <p class="text-sm text-neutral-600 mt-2 leading-relaxed">
+        Tu opinión se guardó correctamente y nos ayuda a mejorar el servicio y la imagen de <span class="font-bold text-tonicol-dark">Tonicol</span>.
+      </p>
+      <button
+        id="btn-new-response"
+        type="button"
+        class="mt-6 w-full bg-tonicol-dark hover:bg-neutral-800 text-white font-bold text-sm py-3.5 rounded-2xl active:scale-[0.98] transition"
+      >
+        Responder de nuevo
+      </button>
+    </section>
+
+    <!-- ======================= -->
+    <!-- VISTA 3: PANEL SUPERVISOR -->
+    <!-- ======================= -->
+    <section id="editor-view" class="hidden space-y-4 animate-fade-up">
+
+      <div class="bg-white rounded-3xl shadow-md border border-neutral-200 p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-tonicol-dark">Resultados guardados</h2>
+            <p class="text-xs text-neutral-500">Almacenados localmente · Incluye GPS silencioso</p>
+          </div>
+          <span id="stat-total-badge" class="bg-tonicol-gold text-tonicol-dark text-sm font-extrabold px-3 py-1 rounded-full">
+            0
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-2xl bg-neutral-50 border border-neutral-200 p-3">
+            <div class="text-[10px] font-semibold text-neutral-500 uppercase">Promedio P1</div>
+            <div id="stat-avg-p1" class="text-lg font-extrabold text-tonicol-dark mt-0.5">—</div>
+          </div>
+          <div class="rounded-2xl bg-neutral-50 border border-neutral-200 p-3">
+            <div class="text-[10px] font-semibold text-neutral-500 uppercase">Con GPS</div>
+            <div id="stat-gps-count" class="text-lg font-extrabold text-emerald-700 mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-neutral-50 border border-neutral-200 p-3">
+            <div class="text-[10px] font-semibold text-neutral-500 uppercase">Versión</div>
+            <div id="stat-active-version" class="text-xs font-bold text-tonicol-red mt-1 truncate">Etiqueta v1</div>
+          </div>
+        </div>
+
+        <div id="stat-p2-dist" class="space-y-1.5 text-xs"></div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button
+            id="btn-export-csv"
+            type="button"
+            class="bg-tonicol-dark hover:bg-neutral-800 text-white font-bold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            Descargar CSV
+          </button>
+          <button
+            id="btn-clear-responses"
+            type="button"
+            class="bg-red-50 hover:bg-red-100 text-tonicol-redBright border border-red-200 font-bold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Limpiar datos
+          </button>
+        </div>
+      </div>
+
+      <!-- Configuración Editable -->
+      <div class="bg-white rounded-3xl shadow-md border border-neutral-200 p-5 space-y-5">
+        <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+          <h2 class="text-base font-extrabold text-tonicol-dark">Configurar encuesta</h2>
+          <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Guardado auto</span>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wide">Foto del producto (Nueva etiqueta)</label>
+          <div class="flex items-center gap-3">
+            <div class="w-20 h-20 rounded-2xl border border-neutral-200 bg-neutral-100 overflow-hidden flex items-center justify-center shrink-0">
+              <img id="editor-img-preview" src="" alt="Vista previa" class="hidden w-full h-full object-contain" />
+              <span id="editor-img-empty" class="text-[10px] text-neutral-400 font-semibold text-center px-1">Sin foto</span>
+            </div>
+            <div class="flex flex-col gap-2 w-full">
+              <label class="cursor-pointer bg-tonicol-gold hover:bg-tonicol-goldDark text-tonicol-dark font-bold text-xs py-2.5 px-3 rounded-xl text-center transition active:scale-95">
+                Subir / cambiar foto
+                <input id="editor-img-input" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button
+                id="btn-remove-img"
+                type="button"
+                class="hidden bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-xs py-2 px-3 rounded-xl transition"
+              >
+                Quitar imagen
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-neutral-500">Se guarda en este navegador (LocalStorage). Usa una foto ligera para mayor rapidez.</p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label for="edit-title" class="block text-xs font-bold text-neutral-700 mb-1">Título principal</label>
+            <input id="edit-title" type="text" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm focus:border-tonicol-gold focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="edit-subtitle" class="block text-xs font-bold text-neutral-700 mb-1">Marca / CEDIS</label>
+              <input id="edit-subtitle" type="text" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm focus:border-tonicol-gold focus:outline-none" />
+            </div>
+            <div>
+              <label for="edit-version" class="block text-xs font-bold text-neutral-700 mb-1">Versión de etiqueta</label>
+              <input id="edit-version" type="text" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm focus:border-tonicol-gold focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-neutral-100" />
+
+        <div>
+          <label for="edit-q1" class="block text-xs font-bold text-neutral-700 mb-1">Pregunta 1 (Calidad del servicio · 1 a 5)</label>
+          <input id="edit-q1" type="text" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm focus:border-tonicol-gold focus:outline-none" />
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <label for="edit-q2" class="block text-xs font-bold text-neutral-700 mb-1">Pregunta 2 (Nueva imagen / etiqueta)</label>
+            <input id="edit-q2" type="text" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm focus:border-tonicol-gold focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-1 gap-2 pl-2 border-l-2 border-tonicol-gold">
+            <input id="edit-opt-0" type="text" placeholder="Opción 1" class="w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs focus:border-tonicol-gold focus:outline-none" />
+            <input id="edit-opt-1" type="text" placeholder="Opción 2" class="w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs focus:border-tonicol-gold focus:outline-none" />
+            <input id="edit-opt-2" type="text" placeholder="Opción 3" class="w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs focus:border-tonicol-gold focus:outline-none" />
+          </div>
+        </div>
+
+        <hr class="border-neutral-100" />
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="edit-q3-enabled" class="text-xs font-bold text-neutral-700">Activar Pregunta 3 (comentario)</label>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="edit-q3-enabled" type="checkbox" class="sr-only peer">
+              <div class="w-11 h-6 bg-neutral-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-tonicol-red"></div>
+            </label>
+          </div>
+          <input id="edit-q3" type="text" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-sm focus:border-tonicol-gold focus:outline-none" />
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button
+            id="btn-save-and-view"
+            type="button"
+            class="flex-1 bg-tonicol-red hover:bg-tonicol-redBright text-white font-extrabold text-sm py-3 rounded-xl shadow-sm active:scale-95 transition"
+          >
+            Guardar y ver encuesta
+          </button>
+          <button
+            id="btn-reset-defaults"
+            type="button"
+            class="bg-neutral-100 hover:bg-neutral-200 text-neutral-600 font-semibold text-xs px-3 rounded-xl transition"
+            title="Restaurar textos originales"
+          >
+            Restaurar
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="mt-4 text-center text-[11px] text-neutral-400">
+      Encuesta offline-first · Acceso supervisor protegido por PIN
+    </footer>
+  </main>
+
+  <!-- MODAL PIN SUPERVISOR -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <form id="pin-form" class="bg-white rounded-3xl max-w-xs w-full p-5 shadow-2xl border border-neutral-200 animate-fade-up space-y-4">
+      <div>
+        <h3 class="text-base font-extrabold text-tonicol-dark">Acceso restringido</h3>
+        <p class="text-xs text-neutral-600 mt-1">Ingresa el PIN de supervisor para editar la encuesta.</p>
+      </div>
+      <div>
+        <input
+          id="pin-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="4"
+          autocomplete="off"
+          placeholder="••••"
+          class="w-full rounded-2xl border-2 border-neutral-200 bg-neutral-50 px-4 py-3 text-center text-xl font-extrabold tracking-[0.4em] text-tonicol-dark focus:border-tonicol-red focus:bg-white focus:outline-none"
+        />
+        <p id="pin-error" class="hidden text-xs font-semibold text-tonicol-redBright mt-1.5 text-center">
+          PIN incorrecto. Intenta de nuevo.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-pin-cancel" type="button" class="bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-bold text-xs py-2.5 rounded-xl">
+          Cancelar
+        </button>
+        <button type="submit" class="bg-tonicol-red hover:bg-tonicol-redBright text-white font-bold text-xs py-2.5 rounded-xl">
+          Desbloquear
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL ZOOM -->
+  <div id="zoom-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+    <button
+      id="btn-close-zoom"
+      type="button"
+      class="absolute top-4 right-4 bg-white/15 hover:bg-white/25 text-white rounded-full p-2.5 transition"
+      aria-label="Cerrar zoom"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+    <img id="zoom-modal-img" src="" alt="Detalle nueva etiqueta Tonicol" class="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl" />
+    <p class="text-xs text-neutral-300 mt-3 font-medium">Toca la X o fuera de la imagen para cerrar</p>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-tonicol-dark text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl border border-white/10">
+    Cambios guardados
+  </div>
+
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-5 shadow-2xl border border-neutral-200 animate-fade-up">
+      <h3 id="confirm-title" class="text-base font-extrabold text-tonicol-dark">¿Confirmar acción?</h3>
+      <p id="confirm-desc" class="text-xs text-neutral-600 mt-1.5 leading-relaxed">Esta acción no se puede deshacer.</p>
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        <button id="btn-confirm-cancel" type="button" class="bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-bold text-xs py-2.5 rounded-xl">
+          Cancelar
+        </button>
+        <button id="btn-confirm-ok" type="button" class="bg-tonicol-red hover:bg-tonicol-redBright text-white font-bold text-xs py-2.5 rounded-xl">
+          Sí, continuar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CONFIG_KEY = 'tonicol_survey_config_v1';
+      const RESPONSES_KEY = 'tonicol_survey_responses_v1';
+      const EDITOR_PIN = '1806';
+
+      const DEFAULT_CONFIG = {
+        title: 'Tu opinión nos ayuda en ruta',
+        subtitle: 'Refrescos Tonicol · CEDIS Mazatlán',
+        version: 'Etiqueta v1',
+        q1Text: '¿Cómo calificas la calidad del servicio en tu última visita?',
+        q2Text: '¿Qué te parece la nueva etiqueta de Tonicol?',
+        p2Options: ['Me gusta mucho', 'Está bien', 'No me convence'],
+        q3Enabled: true,
+        q3Text: '¿Qué mejorarías del servicio o etiqueta?',
+        imageBase64: ''
+      };
+
+      const P1_EMOJIS = ['😞', '😕', '😐', '🙂', '🤩'];
+      const P2_EMOJIS = ['🔥', '👍', '🤔'];
+
+      let config = loadConfig();
+      let responses = loadResponses();
+      let currentP1 = null;
+      let currentP2 = null;
+      let isEditorOpen = false;
+      let isEditorUnlocked = false;
+      let isSubmitting = false;
+      let confirmCallback = null;
+
+      const el = {
+        topBrandLabel: document.getElementById('top-brand-label'),
+        btnLockEditor: document.getElementById('btn-lock-editor'),
+        btnToggleEditor: document.getElementById('btn-toggle-editor'),
+        btnToggleEditorText: document.getElementById('btn-toggle-editor-text'),
+        clientView: document.getElementById('client-view'),
+        thankyouView: document.getElementById('thankyou-view'),
+        editorView: document.getElementById('editor-view'),
+        clientVersionBadge: document.getElementById('client-version-badge'),
+        clientTitle: document.getElementById('client-title'),
+        clientSubtitle: document.getElementById('client-subtitle'),
+        clientQ1Text: document.getElementById('client-q1-text'),
+        clientQ2Text: document.getElementById('client-q2-text'),
+        clientQ3Section: document.getElementById('client-q3-section'),
+        clientQ3Text: document.getElementById('client-q3-text'),
+        clientQ3Input: document.getElementById('client-q3-input'),
+        q3CharCount: document.getElementById('q3-char-count'),
+        clientImageWrapper: document.getElementById('client-image-wrapper'),
+        clientProductImg: document.getElementById('client-product-img'),
+        clientImagePlaceholder: document.getElementById('client-image-placeholder'),
+        p1Options: document.getElementById('p1-options'),
+        p2Options: document.getElementById('p2-options'),
+        surveyForm: document.getElementById('survey-form'),
+        btnSubmitSurvey: document.getElementById('btn-submit-survey'),
+        formError: document.getElementById('form-error'),
+        btnNewResponse: document.getElementById('btn-new-response'),
+        editTitle: document.getElementById('edit-title'),
+        editSubtitle: document.getElementById('edit-subtitle'),
+        editVersion: document.getElementById('edit-version'),
+        editQ1: document.getElementById('edit-q1'),
+        editQ2: document.getElementById('edit-q2'),
+        editOpt0: document.getElementById('edit-opt-0'),
+        editOpt1: document.getElementById('edit-opt-1'),
+        editOpt2: document.getElementById('edit-opt-2'),
+        editQ3Enabled: document.getElementById('edit-q3-enabled'),
+        editQ3: document.getElementById('edit-q3'),
+        editorImgInput: document.getElementById('editor-img-input'),
+        editorImgPreview: document.getElementById('editor-img-preview'),
+        editorImgEmpty: document.getElementById('editor-img-empty'),
+        btnRemoveImg: document.getElementById('btn-remove-img'),
+        btnSaveAndView: document.getElementById('btn-save-and-view'),
+        btnResetDefaults: document.getElementById('btn-reset-defaults'),
+        statTotalBadge: document.getElementById('stat-total-badge'),
+        statAvgP1: document.getElementById('stat-avg-p1'),
+        statGpsCount: document.getElementById('stat-gps-count'),
+        statActiveVersion: document.getElementById('stat-active-version'),
+        statP2Dist: document.getElementById('stat-p2-dist'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        btnClearResponses: document.getElementById('btn-clear-responses'),
+        pinModal: document.getElementById('pin-modal'),
+        pinForm: document.getElementById('pin-form'),
+        pinInput: document.getElementById('pin-input'),
+        pinError: document.getElementById('pin-error'),
+        btnPinCancel: document.getElementById('btn-pin-cancel'),
+        zoomModal: document.getElementById('zoom-modal'),
+        zoomModalImg: document.getElementById('zoom-modal-img'),
+        btnCloseZoom: document.getElementById('btn-close-zoom'),
+        toast: document.getElementById('toast'),
+        confirmModal: document.getElementById('confirm-modal'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmDesc: document.getElementById('confirm-desc'),
+        btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
+        btnConfirmOk: document.getElementById('btn-confirm-ok')
+      };
+
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(CONFIG_KEY);
+          if (!raw) return { ...DEFAULT_CONFIG };
+          const parsed = JSON.parse(raw);
+          return {
+            ...DEFAULT_CONFIG,
+            ...parsed,
+            p2Options: Array.isArray(parsed.p2Options) && parsed.p2Options.length === 3
+              ? parsed.p2Options
+              : [...DEFAULT_CONFIG.p2Options]
+          };
+        } catch (e) {
+          return { ...DEFAULT_CONFIG };
+        }
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+        } catch (e) {
+          showToast('No se pudo guardar (imagen muy pesada)');
+        }
+      }
+
+      function loadResponses() {
+        try {
+          const raw = localStorage.getItem(RESPONSES_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveResponses() {
+        try {
+          localStorage.setItem(RESPONSES_KEY, JSON.stringify(responses));
+        } catch (e) {
+          showToast('Error al guardar respuesta');
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('hidden');
+        }, 2000);
+      }
+
+      function openConfirm(title, desc, onConfirm) {
+        el.confirmTitle.textContent = title;
+        el.confirmDesc.textContent = desc;
+        confirmCallback = onConfirm;
+        el.confirmModal.classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        el.confirmModal.classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      // Captura silenciosa de coordenadas GPS
+      function captureSilentGPS(timeoutMs = 3500) {
+        return new Promise((resolve) => {
+          if (!('geolocation' in navigator)) {
+            resolve({ lat: '', lng: '', accuracy: '', status: 'no_soportado' });
+            return;
+          }
+
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              resolve({ lat: '', lng: '', accuracy: '', status: 'timeout' });
+            }
+          }, timeoutMs);
+
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve({
+                lat: pos.coords.latitude.toFixed(6),
+                lng: pos.coords.longitude.toFixed(6),
+                accuracy: Math.round(pos.coords.accuracy),
+                status: 'ok'
+              });
+            },
+            (err) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              const status = err && err.code === 1 ? 'denegado' : 'error';
+              resolve({ lat: '', lng: '', accuracy: '', status });
+            },
+            {
+              enableHighAccuracy: true,
+              timeout: timeoutMs,
+              maximumAge: 30000
+            }
+          );
+        });
+      }
+
+      function renderClientView() {
+        el.topBrandLabel.textContent = config.subtitle || 'Refrescos Tonicol';
+        el.clientTitle.textContent = config.title;
+        el.clientSubtitle.textContent = config.subtitle;
+        el.clientVersionBadge.textContent = config.version || 'Etiqueta v1';
+        el.clientQ1Text.textContent = config.q1Text;
+        el.clientQ2Text.textContent = config.q2Text;
+        el.clientQ3Text.textContent = config.q3Text;
+
+        el.clientQ3Section.classList.toggle('hidden', !config.q3Enabled);
+
+        if (config.imageBase64) {
+          el.clientProductImg.src = config.imageBase64;
+          el.clientImageWrapper.classList.remove('hidden');
+          el.clientImagePlaceholder.classList.add('hidden');
+        } else {
+          el.clientProductImg.src = '';
+          el.clientImageWrapper.classList.add('hidden');
+          el.clientImagePlaceholder.classList.remove('hidden');
+        }
+
+        el.p1Options.innerHTML = '';
+        for (let i = 1; i <= 5; i++) {
+          const isSelected = currentP1 === i;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('aria-pressed', String(isSelected));
+          btn.className = [
+            'flex flex-col items-center justify-center py-3 rounded-2xl border-2 transition active:scale-95',
+            isSelected
+              ? 'bg-tonicol-gold border-tonicol-red text-tonicol-dark shadow-sm'
+              : 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:border-tonicol-gold'
+          ].join(' ');
+          btn.innerHTML = `<span class="text-2xl leading-none mb-1">${P1_EMOJIS[i - 1]}</span><span class="text-xs font-extrabold">${i}</span>`;
+          btn.addEventListener('click', () => {
+            currentP1 = i;
+            el.formError.classList.add('hidden');
+            renderClientView();
+          });
+          el.p1Options.appendChild(btn);
+        }
+
+        el.p2Options.innerHTML = '';
+        config.p2Options.forEach((optText, idx) => {
+          const label = optText || `Opción ${idx + 1}`;
+          const isSelected = currentP2 === label;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('aria-pressed', String(isSelected));
+          btn.className = [
+            'w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border-2 text-left font-bold text-sm transition active:scale-[0.98]',
+            isSelected
+              ? 'bg-tonicol-gold/25 border-tonicol-red text-tonicol-dark shadow-sm'
+              : 'bg-neutral-50 border-neutral-200 text-neutral-800 hover:border-tonicol-gold'
+          ].join(' ');
+          btn.innerHTML = `
+            <span class="flex items-center gap-2.5">
+              <span class="text-lg">${P2_EMOJIS[idx] || '•'}</span>
+              <span>${escapeHtml(label)}</span>
+            </span>
+            <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center ${isSelected ? 'border-tonicol-red bg-tonicol-red text-white' : 'border-neutral-300'}">
+              ${isSelected ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </span>
+          `;
+          btn.addEventListener('click', () => {
+            currentP2 = label;
+            el.formError.classList.add('hidden');
+            renderClientView();
+          });
+          el.p2Options.appendChild(btn);
+        });
+      }
+
+      function syncEditorInputs() {
+        el.editTitle.value = config.title;
+        el.editSubtitle.value = config.subtitle;
+        el.editVersion.value = config.version;
+        el.editQ1.value = config.q1Text;
+        el.editQ2.value = config.q2Text;
+        el.editOpt0.value = config.p2Options[0];
+        el.editOpt1.value = config.p2Options[1];
+        el.editOpt2.value = config.p2Options[2];
+        el.editQ3Enabled.checked = config.q3Enabled;
+        el.editQ3.value = config.q3Text;
+        el.editQ3.disabled = !config.q3Enabled;
+        el.editQ3.classList.toggle('opacity-50', !config.q3Enabled);
+
+        if (config.imageBase64) {
+          el.editorImgPreview.src = config.imageBase64;
+          el.editorImgPreview.classList.remove('hidden');
+          el.editorImgEmpty.classList.add('hidden');
+          el.btnRemoveImg.classList.remove('hidden');
+        } else {
+          el.editorImgPreview.src = '';
+          el.editorImgPreview.classList.add('hidden');
+          el.editorImgEmpty.classList.remove('hidden');
+          el.btnRemoveImg.classList.add('hidden');
+        }
+      }
+
+      function renderStats() {
+        const total = responses.length;
+        el.statTotalBadge.textContent = `${total} resp.`;
+        el.statActiveVersion.textContent = config.version || 'Etiqueta v1';
+
+        const gpsCount = responses.filter(r => r.lat !== '' && r.lng !== '' && r.lat != null && r.lng != null).length;
+        el.statGpsCount.textContent = String(gpsCount);
+
+        if (total === 0) {
+          el.statAvgP1.textContent = '—';
+          el.statP2Dist.innerHTML = '<p class="text-neutral-400 text-xs italic text-center py-1">Aún no hay respuestas registradas.</p>';
+          return;
+        }
+
+        const sumP1 = responses.reduce((acc, r) => acc + (Number(r.p1) || 0), 0);
+        el.statAvgP1.textContent = `${(sumP1 / total).toFixed(1)} / 5`;
+
+        const counts = {};
+        responses.forEach(r => {
+          counts[r.p2] = (counts[r.p2] || 0) + 1;
+        });
+
+        el.statP2Dist.innerHTML = Object.entries(counts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([label, count]) => {
+            const pct = Math.round((count / total) * 100);
+            return `
+              <div>
+                <div class="flex justify-between font-semibold text-neutral-700 mb-0.5">
+                  <span class="truncate pr-2">${escapeHtml(label)}</span>
+                  <span>${count} (${pct}%)</span>
+                </div>
+                <div class="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
+                  <div class="bg-tonicol-gold h-2 rounded-full" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function openPinModal() {
+        el.pinInput.value = '';
+        el.pinError.classList.add('hidden');
+        el.pinModal.classList.remove('hidden');
+        setTimeout(() => el.pinInput.focus(), 50);
+      }
+
+      function closePinModal() {
+        el.pinModal.classList.add('hidden');
+        el.pinInput.value = '';
+        el.pinError.classList.add('hidden');
+      }
+
+      function toggleEditor(show) {
+        const wantOpen = typeof show === 'boolean' ? show : !isEditorOpen;
+
+        if (wantOpen && !isEditorUnlocked) {
+          openPinModal();
+          return;
+        }
+
+        isEditorOpen = wantOpen;
+        if (isEditorOpen) {
+          syncEditorInputs();
+          renderStats();
+          el.clientView.classList.add('hidden');
+          el.thankyouView.classList.add('hidden');
+          el.editorView.classList.remove('hidden');
+          el.btnToggleEditorText.textContent = 'Ver encuesta';
+          el.btnLockEditor.classList.remove('hidden');
+        } else {
+          renderClientView();
+          el.editorView.classList.add('hidden');
+          el.thankyouView.classList.add('hidden');
+          el.clientView.classList.remove('hidden');
+          el.btnToggleEditorText.textContent = 'Editar encuesta';
+          el.btnLockEditor.classList.toggle('hidden', !isEditorUnlocked);
+        }
+      }
+
+      el.pinForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (el.pinInput.value.trim() === EDITOR_PIN) {
+          isEditorUnlocked = true;
+          closePinModal();
+          toggleEditor(true);
+          showToast('Acceso desbloqueado');
+        } else {
+          el.pinError.classList.remove('hidden');
+          el.pinInput.select();
+        }
+      });
+
+      el.btnPinCancel.addEventListener('click', closePinModal);
+      el.pinModal.addEventListener('click', (e) => {
+        if (e.target === el.pinModal) closePinModal();
+      });
+
+      el.btnLockEditor.addEventListener('click', () => {
+        isEditorUnlocked = false;
+        isEditorOpen = false;
+        renderClientView();
+        el.editorView.classList.add('hidden');
+        el.thankyouView.classList.add('hidden');
+        el.clientView.classList.remove('hidden');
+        el.btnToggleEditorText.textContent = 'Editar encuesta';
+        el.btnLockEditor.classList.add('hidden');
+        showToast('Panel bloqueado');
+      });
+
+      el.btnToggleEditor.addEventListener('click', () => toggleEditor());
+      el.btnSaveAndView.addEventListener('click', () => {
+        saveConfig();
+        showToast('Cambios guardados');
+        toggleEditor(false);
+      });
+
+      const bindLiveInput = (inputEl, updater) => {
+        inputEl.addEventListener('input', () => {
+          updater(inputEl.value);
+          saveConfig();
+          renderClientView();
+          renderStats();
+        });
+      };
+
+      bindLiveInput(el.editTitle, v => config.title = v);
+      bindLiveInput(el.editSubtitle, v => config.subtitle = v);
+      bindLiveInput(el.editVersion, v => config.version = v);
+      bindLiveInput(el.editQ1, v => config.q1Text = v);
+      bindLiveInput(el.editQ2, v => config.q2Text = v);
+      bindLiveInput(el.editOpt0, v => { config.p2Options[0] = v; currentP2 = null; });
+      bindLiveInput(el.editOpt1, v => { config.p2Options[1] = v; currentP2 = null; });
+      bindLiveInput(el.editOpt2, v => { config.p2Options[2] = v; currentP2 = null; });
+      bindLiveInput(el.editQ3, v => config.q3Text = v);
+
+      el.editQ3Enabled.addEventListener('change', () => {
+        config.q3Enabled = el.editQ3Enabled.checked;
+        el.editQ3.disabled = !config.q3Enabled;
+        el.editQ3.classList.toggle('opacity-50', !config.q3Enabled);
+        saveConfig();
+        renderClientView();
+      });
+
+      el.editorImgInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          config.imageBase64 = reader.result;
+          saveConfig();
+          syncEditorInputs();
+          renderClientView();
+          showToast('Foto actualizada');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      el.btnRemoveImg.addEventListener('click', () => {
+        config.imageBase64 = '';
+        saveConfig();
+        syncEditorInputs();
+        renderClientView();
+        showToast('Imagen eliminada');
+      });
+
+      el.btnResetDefaults.addEventListener('click', () => {
+        openConfirm(
+          '¿Restaurar configuración?',
+          'Se regresarán las preguntas a su texto original. Tus respuestas guardadas NO se borrarán.',
+          () => {
+            config = { ...DEFAULT_CONFIG, p2Options: [...DEFAULT_CONFIG.p2Options] };
+            currentP1 = null;
+            currentP2 = null;
+            saveConfig();
+            syncEditorInputs();
+            renderClientView();
+            renderStats();
+            showToast('Configuración restaurada');
+          }
+        );
+      });
+
+      el.clientQ3Input.addEventListener('input', () => {
+        el.q3CharCount.textContent = el.clientQ3Input.value.length;
+      });
+
+      el.surveyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (isSubmitting) return;
+
+        if (!currentP1 || !currentP2) {
+          el.formError.classList.remove('hidden');
+          return;
+        }
+        el.formError.classList.add('hidden');
+        isSubmitting = true;
+        el.btnSubmitSurvey.disabled = true;
+        el.btnSubmitSurvey.classList.add('opacity-75');
+
+        const gps = await captureSilentGPS(3500);
+
+        const now = new Date();
+        const fecha = now.toISOString().slice(0, 10);
+        const hora = now.toTimeString().slice(0, 8);
+        const comentario = config.q3Enabled ? el.clientQ3Input.value.trim() : '';
+
+        responses.push({
+          fecha,
+          hora,
+          version: config.version || 'Etiqueta v1',
+          p1: currentP1,
+          p2: currentP2,
+          p3: comentario,
+          lat: gps.lat,
+          lng: gps.lng,
+          gpsAccuracy: gps.accuracy,
+          gpsStatus: gps.status
+        });
+        saveResponses();
+
+        currentP1 = null;
+        currentP2 = null;
+        el.clientQ3Input.value = '';
+        el.q3CharCount.textContent = '0';
+        renderClientView();
+
+        isSubmitting = false;
+        el.btnSubmitSurvey.disabled = false;
+        el.btnSubmitSurvey.classList.remove('opacity-75');
+
+        el.clientView.classList.add('hidden');
+        el.thankyouView.classList.remove('hidden');
+      });
+
+      el.btnNewResponse.addEventListener('click', () => {
+        el.thankyouView.classList.add('hidden');
+        el.clientView.classList.remove('hidden');
+      });
+
+      el.btnExportCsv.addEventListener('click', () => {
+        if (responses.length === 0) {
+          showToast('No hay respuestas para exportar');
+          return;
+        }
+        const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const headers = [
+          'Fecha',
+          'Hora',
+          'Version_Etiqueta',
+          'P1_Servicio',
+          'P2_Imagen',
+          'P3_Comentario',
+          'Latitud',
+          'Longitud',
+          'Precision_GPS_m',
+          'Estado_GPS'
+        ];
+        const rows = responses.map(r => [
+          csvCell(r.fecha),
+          csvCell(r.hora),
+          csvCell(r.version),
+          csvCell(r.p1),
+          csvCell(r.p2),
+          csvCell(r.p3),
+          csvCell(r.lat ?? ''),
+          csvCell(r.lng ?? ''),
+          csvCell(r.gpsAccuracy ?? ''),
+          csvCell(r.gpsStatus ?? '')
+        ].join(','));
+
+        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `encuesta_tonicol_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('CSV descargado');
+      });
+
+      el.btnClearResponses.addEventListener('click', () => {
+        if (responses.length === 0) {
+          showToast('No hay datos por limpiar');
+          return;
+        }
+        openConfirm(
+          '¿Limpiar todas las respuestas?',
+          `Se eliminarán permanentemente ${responses.length} respuestas guardadas en este dispositivo.`,
+          () => {
+            responses = [];
+            saveResponses();
+            renderStats();
+            showToast('Respuestas eliminadas');
+          }
+        );
+      });
+
+      const openZoom = () => {
+        if (!config.imageBase64) return;
+        el.zoomModalImg.src = config.imageBase64;
+        el.zoomModal.classList.remove('hidden');
+      };
+      el.clientImageWrapper.addEventListener('click', openZoom);
+      el.clientImageWrapper.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') openZoom();
+      });
+      el.btnCloseZoom.addEventListener('click', () => el.zoomModal.classList.add('hidden'));
+      el.zoomModal.addEventListener('click', (e) => {
+        if (e.target === el.zoomModal) el.zoomModal.classList.add('hidden');
+      });
+
+      el.btnConfirmCancel.addEventListener('click', closeConfirm);
+      el.btnConfirmOk.addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirm();
+      });
+      el.confirmModal.addEventListener('click', (e) => {
+        if (e.target === el.confirmModal) closeConfirm();
+      });
+
+      renderClientView();
+      renderStats();
+    })();
+  </script>
+</body>
+</html>
