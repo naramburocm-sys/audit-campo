@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Encuesta Rápida · Refrescos Tonicol</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -38,16 +39,14 @@
       from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
     }
-    .animate-fade-up {
-      animation: fadeUp 0.25s ease-out forwards;
-    }
+    .animate-fade-up { animation: fadeUp 0.25s ease-out forwards; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-start py-4 px-3 sm:py-8">
 
-  <main id="app-container" class="w-full max-w-md mx-auto">
+  <main id="app-container" class="w-full max-w-md mx-auto transition-all duration-300">
 
     <!-- Barra superior -->
     <div class="flex items-center justify-between mb-3 px-1">
@@ -70,7 +69,7 @@
           id="btn-toggle-editor"
           type="button"
           class="text-xs font-semibold text-neutral-500 hover:text-tonicol-red bg-white/80 hover:bg-white px-2.5 py-1.5 rounded-full border border-neutral-200 shadow-sm transition active:scale-95 flex items-center gap-1"
-          title="Abrir panel de edición y resultados"
+          title="Abrir panel de edición y dashboard"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -104,7 +103,6 @@
       </div>
 
       <form id="survey-form" class="p-5 space-y-6">
-        <!-- P1 -->
         <div class="space-y-2.5">
           <div class="flex items-start justify-between gap-2">
             <label class="text-[15px] font-bold text-tonicol-dark leading-snug">
@@ -121,7 +119,6 @@
 
         <hr class="border-neutral-100" />
 
-        <!-- P2 -->
         <div class="space-y-3">
           <label class="block text-[15px] font-bold text-tonicol-dark leading-snug">
             <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-tonicol-gold text-tonicol-dark text-xs font-extrabold mr-1.5">2</span>
@@ -129,7 +126,7 @@
           </label>
 
           <div id="client-image-wrapper" class="hidden relative rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-50 group cursor-pointer" role="button" tabindex="0" aria-label="Ampliar foto de la nueva etiqueta">
-            <img id="client-product-img" src="" alt="Nueva etiqueta de Tonicol" class="w-full max-h-64 object-contain bg-neutral-100 mx-auto" />
+            <img id="client-product-img" src="./22890.jpg" alt="Nueva etiqueta de Tonicol" class="w-full max-h-64 object-contain bg-neutral-100 mx-auto" />
             <div class="absolute bottom-2.5 right-2.5 bg-tonicol-dark/80 text-white text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 backdrop-blur-sm">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14zM11 8v6M8 11h6" />
@@ -138,14 +135,13 @@
             </div>
           </div>
 
-          <div id="client-image-placeholder" class="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-4 text-center">
+          <div id="client-image-placeholder" class="hidden rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-4 text-center">
             <p class="text-xs font-medium text-neutral-500">Sin foto cargada aún. Puedes subir la imagen de la nueva etiqueta desde <span class="font-bold text-tonicol-dark">Editar encuesta</span>.</p>
           </div>
 
           <div id="p2-options" class="grid grid-cols-1 gap-2.5 pt-1" role="radiogroup" aria-label="Opinión sobre nueva etiqueta"></div>
         </div>
 
-        <!-- P3 -->
         <div id="client-q3-section" class="space-y-2.5 pt-1">
           <hr class="border-neutral-100 mb-5" />
           <div class="flex items-center justify-between gap-2">
@@ -178,7 +174,7 @@
           type="submit"
           class="w-full bg-tonicol-red hover:bg-tonicol-redBright text-white font-extrabold text-base py-4 rounded-2xl shadow-md shadow-red-900/20 active:scale-[0.98] transition flex items-center justify-center gap-2"
         >
-          <span>Enviar respuesta</span>
+          <span id="btn-submit-text">Enviar respuesta</span>
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
           </svg>
@@ -197,6 +193,7 @@
       <p class="text-sm text-neutral-600 mt-2 leading-relaxed">
         Tu opinión se guardó correctamente y nos ayuda a mejorar el servicio y la imagen de <span class="font-bold text-tonicol-dark">Tonicol</span>.
       </p>
+      <p id="cloud-save-badge" class="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-neutral-100 text-neutral-600"></p>
       <button
         id="btn-new-response"
         type="button"
@@ -211,15 +208,66 @@
     <!-- ======================= -->
     <section id="editor-view" class="hidden space-y-4 animate-fade-up">
 
+      <!-- Acceso rápido al Dashboard Dinámico -->
+      <div class="bg-tonicol-dark text-white rounded-3xl shadow-md p-5 flex items-center justify-between gap-3">
+        <div>
+          <span class="inline-block bg-tonicol-gold text-tonicol-dark text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full mb-1">En línea + Local</span>
+          <h2 class="text-base font-extrabold leading-tight">Dashboard Dinámico</h2>
+          <p class="text-xs text-neutral-300 mt-0.5">Visualiza gráficos, filtros, GPS y comentarios.</p>
+        </div>
+        <button
+          id="btn-open-dashboard"
+          type="button"
+          class="shrink-0 bg-tonicol-gold hover:bg-tonicol-goldDark text-tonicol-dark font-extrabold text-xs px-4 py-3 rounded-2xl shadow-sm active:scale-95 transition flex items-center gap-1.5"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          Abrir
+        </button>
+      </div>
+
+      <!-- Configuración de Nube (Google Sheets / Apps Script) -->
+      <div class="bg-white rounded-3xl shadow-md border border-neutral-200 p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-tonicol-dark">Conexión en línea (Google Sheets)</h2>
+          <span id="cloud-status-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500">Sin configurar</span>
+        </div>
+        <p class="text-[11px] text-neutral-500 leading-relaxed">
+          Pega aquí la URL de tu Web App de Google Apps Script (termina en <code class="bg-neutral-100 px-1 rounded">/exec</code>) para guardar y consultar todas las encuestas en línea.
+        </p>
+        <input
+          id="edit-cloud-url"
+          type="url"
+          placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs focus:border-tonicol-gold focus:outline-none"
+        />
+        <div class="flex gap-2">
+          <button
+            id="btn-save-cloud-url"
+            type="button"
+            class="flex-1 bg-tonicol-dark hover:bg-neutral-800 text-white font-bold text-xs py-2.5 rounded-xl active:scale-95 transition"
+          >
+            Guardar URL
+          </button>
+          <button
+            id="btn-sync-pending"
+            type="button"
+            class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs px-3 py-2.5 rounded-xl active:scale-95 transition"
+          >
+            Sincronizar local
+          </button>
+        </div>
+      </div>
+
+      <!-- Resumen rápido local -->
       <div class="bg-white rounded-3xl shadow-md border border-neutral-200 p-5 space-y-4">
         <div class="flex items-center justify-between">
           <div>
-            <h2 class="text-base font-extrabold text-tonicol-dark">Resultados guardados</h2>
-            <p class="text-xs text-neutral-500">Almacenados localmente · Incluye GPS silencioso</p>
+            <h2 class="text-base font-extrabold text-tonicol-dark">Resumen local (este dispositivo)</h2>
+            <p class="text-xs text-neutral-500">Incluye respaldo GPS silencioso</p>
           </div>
-          <span id="stat-total-badge" class="bg-tonicol-gold text-tonicol-dark text-sm font-extrabold px-3 py-1 rounded-full">
-            0
-          </span>
+          <span id="stat-total-badge" class="bg-tonicol-gold text-tonicol-dark text-sm font-extrabold px-3 py-1 rounded-full">0</span>
         </div>
 
         <div class="grid grid-cols-3 gap-2">
@@ -237,17 +285,12 @@
           </div>
         </div>
 
-        <div id="stat-p2-dist" class="space-y-1.5 text-xs"></div>
-
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button
             id="btn-export-csv"
             type="button"
             class="bg-tonicol-dark hover:bg-neutral-800 text-white font-bold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
-            </svg>
             Descargar CSV
           </button>
           <button
@@ -255,10 +298,7 @@
             type="button"
             class="bg-red-50 hover:bg-red-100 text-tonicol-redBright border border-red-200 font-bold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-            Limpiar datos
+            Limpiar local
           </button>
         </div>
       </div>
@@ -274,8 +314,8 @@
           <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wide">Foto del producto (Nueva etiqueta)</label>
           <div class="flex items-center gap-3">
             <div class="w-20 h-20 rounded-2xl border border-neutral-200 bg-neutral-100 overflow-hidden flex items-center justify-center shrink-0">
-              <img id="editor-img-preview" src="" alt="Vista previa" class="hidden w-full h-full object-contain" />
-              <span id="editor-img-empty" class="text-[10px] text-neutral-400 font-semibold text-center px-1">Sin foto</span>
+              <img id="editor-img-preview" src="./22890.jpg" alt="Vista previa" class="w-full h-full object-contain" />
+              <span id="editor-img-empty" class="hidden text-[10px] text-neutral-400 font-semibold text-center px-1">Sin foto</span>
             </div>
             <div class="flex flex-col gap-2 w-full">
               <label class="cursor-pointer bg-tonicol-gold hover:bg-tonicol-goldDark text-tonicol-dark font-bold text-xs py-2.5 px-3 rounded-xl text-center transition active:scale-95">
@@ -285,13 +325,13 @@
               <button
                 id="btn-remove-img"
                 type="button"
-                class="hidden bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-xs py-2 px-3 rounded-xl transition"
+                class="bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold text-xs py-2 px-3 rounded-xl transition"
               >
                 Quitar imagen
               </button>
             </div>
           </div>
-          <p class="text-[11px] text-neutral-500">Se guarda en este navegador (LocalStorage). Usa una foto ligera para mayor rapidez.</p>
+          <p class="text-[11px] text-neutral-500">Por defecto se carga <code class="bg-neutral-100 px-1 rounded">./22890.jpg</code> desde el repositorio/hosting.</p>
         </div>
 
         <div class="grid grid-cols-1 gap-3">
@@ -363,8 +403,136 @@
       </div>
     </section>
 
+    <!-- ======================= -->
+    <!-- VISTA 4: DASHBOARD DINÁMICO INTERACTIVO -->
+    <!-- ======================= -->
+    <section id="dashboard-view" class="hidden space-y-4 animate-fade-up">
+      <!-- Encabezado Dashboard -->
+      <div class="bg-tonicol-dark text-white rounded-3xl shadow-md p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="bg-tonicol-gold text-tonicol-dark text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full">Analytics</span>
+            <span id="dash-source-badge" class="text-[11px] font-semibold text-neutral-300">Datos locales</span>
+          </div>
+          <h2 class="text-xl font-extrabold tracking-tight mt-1">Dashboard de Resultados · Tonicol</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-dash-refresh"
+            type="button"
+            class="bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-3 py-2 rounded-xl transition active:scale-95"
+          >
+            Actualizar
+          </button>
+          <button
+            id="btn-dash-export"
+            type="button"
+            class="bg-tonicol-gold hover:bg-tonicol-goldDark text-tonicol-dark font-extrabold text-xs px-3 py-2 rounded-xl transition active:scale-95"
+          >
+            Exportar CSV
+          </button>
+          <button
+            id="btn-dash-back"
+            type="button"
+            class="bg-tonicol-red hover:bg-tonicol-redBright text-white font-bold text-xs px-3 py-2 rounded-xl transition active:scale-95"
+          >
+            Volver
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div class="bg-white rounded-3xl shadow-sm border border-neutral-200 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label for="dash-filter-version" class="block text-[10px] font-bold uppercase text-neutral-500 mb-1">Versión de etiqueta</label>
+          <select id="dash-filter-version" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs font-semibold bg-neutral-50 focus:border-tonicol-gold focus:outline-none">
+            <option value="all">Todas las versiones</option>
+          </select>
+        </div>
+        <div>
+          <label for="dash-filter-range" class="block text-[10px] font-bold uppercase text-neutral-500 mb-1">Rango de fechas</label>
+          <select id="dash-filter-range" class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs font-semibold bg-neutral-50 focus:border-tonicol-gold focus:outline-none">
+            <option value="all">Todo el historial</option>
+            <option value="today">Hoy</option>
+            <option value="7d">Últimos 7 días</option>
+            <option value="30d">Últimos 30 días</option>
+          </select>
+        </div>
+        <div>
+          <label for="dash-search" class="block text-[10px] font-bold uppercase text-neutral-500 mb-1">Buscar comentario</label>
+          <input id="dash-search" type="text" placeholder="Ej. etiqueta, servicio..." class="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs bg-neutral-50 focus:border-tonicol-gold focus:outline-none" />
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl shadow-sm border border-neutral-200 p-4">
+          <div class="text-[11px] font-bold text-neutral-500 uppercase">Total encuestas</div>
+          <div id="kpi-total" class="text-2xl font-extrabold text-tonicol-dark mt-1">0</div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-neutral-200 p-4">
+          <div class="text-[11px] font-bold text-neutral-500 uppercase">Calificación P1</div>
+          <div id="kpi-avg-p1" class="text-2xl font-extrabold text-tonicol-red mt-1">—</div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-neutral-200 p-4">
+          <div class="text-[11px] font-bold text-neutral-500 uppercase">Aceptación P2</div>
+          <div id="kpi-positive-p2" class="text-2xl font-extrabold text-emerald-700 mt-1">—</div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-neutral-200 p-4">
+          <div class="text-[11px] font-bold text-neutral-500 uppercase">Cobertura GPS</div>
+          <div id="kpi-gps-pct" class="text-2xl font-extrabold text-tonicol-dark mt-1">—</div>
+        </div>
+      </div>
+
+      <!-- Gráficos -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-3xl shadow-sm border border-neutral-200 p-4">
+          <h3 class="text-sm font-extrabold text-tonicol-dark mb-2">Calificación del servicio (P1)</h3>
+          <div class="h-56 relative">
+            <canvas id="chart-p1"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-3xl shadow-sm border border-neutral-200 p-4">
+          <h3 class="text-sm font-extrabold text-tonicol-dark mb-2">Opinión nueva etiqueta (P2)</h3>
+          <div class="h-56 relative">
+            <canvas id="chart-p2"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-sm border border-neutral-200 p-4">
+        <h3 class="text-sm font-extrabold text-tonicol-dark mb-2">Tendencia de respuestas por fecha</h3>
+        <div class="h-52 relative">
+          <canvas id="chart-trend"></canvas>
+        </div>
+      </div>
+
+      <!-- Tabla de respuestas -->
+      <div class="bg-white rounded-3xl shadow-sm border border-neutral-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-neutral-100 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-tonicol-dark">Registro detallado</h3>
+          <span id="dash-table-count" class="text-xs font-semibold text-neutral-500">0 registros</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-neutral-50 text-neutral-500 uppercase text-[10px] font-bold border-b border-neutral-200">
+                <th class="px-4 py-2.5">Fecha / Hora</th>
+                <th class="px-4 py-2.5">Versión</th>
+                <th class="px-4 py-2.5 text-center">P1</th>
+                <th class="px-4 py-2.5">P2 (Etiqueta)</th>
+                <th class="px-4 py-2.5">Comentario</th>
+                <th class="px-4 py-2.5 text-center">Ubicación</th>
+              </tr>
+            </thead>
+            <tbody id="dash-table-body" class="divide-y divide-neutral-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <footer class="mt-4 text-center text-[11px] text-neutral-400">
-      Encuesta offline-first · Acceso supervisor protegido por PIN
+      Encuesta offline-first + Dashboard en línea · PIN Supervisor
     </footer>
   </main>
 
@@ -373,7 +541,7 @@
     <form id="pin-form" class="bg-white rounded-3xl max-w-xs w-full p-5 shadow-2xl border border-neutral-200 animate-fade-up space-y-4">
       <div>
         <h3 class="text-base font-extrabold text-tonicol-dark">Acceso restringido</h3>
-        <p class="text-xs text-neutral-600 mt-1">Ingresa el PIN de supervisor para editar la encuesta.</p>
+        <p class="text-xs text-neutral-600 mt-1">Ingresa el PIN de supervisor para editar o ver el dashboard.</p>
       </div>
       <div>
         <input
@@ -412,7 +580,7 @@
         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
       </svg>
     </button>
-    <img id="zoom-modal-img" src="" alt="Detalle nueva etiqueta Tonicol" class="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl" />
+    <img id="zoom-modal-img" src="./22890.jpg" alt="Detalle nueva etiqueta Tonicol" class="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl" />
     <p class="text-xs text-neutral-300 mt-3 font-medium">Toca la X o fuera de la imagen para cerrar</p>
   </div>
 
@@ -442,6 +610,8 @@
       const CONFIG_KEY = 'tonicol_survey_config_v1';
       const RESPONSES_KEY = 'tonicol_survey_responses_v1';
       const EDITOR_PIN = '1806';
+      // OPCIONAL: Pega aquí tu URL /exec de Google Apps Script para que todos los celulares la tengan preconfigurada
+      const CLOUD_API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwSKypvilBWo6u4guvSpVn2R2sVYaNo4b5vA7xNb38rx6oCxt3DQefbrKsoXmjiiFTy/exec';
 
       const DEFAULT_CONFIG = {
         title: 'Tu opinión nos ayuda en ruta',
@@ -452,7 +622,8 @@
         p2Options: ['Me gusta mucho', 'Está bien', 'No me convence'],
         q3Enabled: true,
         q3Text: '¿Qué mejorarías del servicio o etiqueta?',
-        imageBase64: ''
+        imageBase64: './22890.jpg',
+        cloudUrl: CLOUD_API_URL_DEFAULT
       };
 
       const P1_EMOJIS = ['😞', '😕', '😐', '🙂', '🤩'];
@@ -460,14 +631,19 @@
 
       let config = loadConfig();
       let responses = loadResponses();
+      let cloudResponses = [];
+      let currentDataset = [];
       let currentP1 = null;
       let currentP2 = null;
       let isEditorOpen = false;
+      let isDashboardOpen = false;
       let isEditorUnlocked = false;
       let isSubmitting = false;
       let confirmCallback = null;
+      let chartP1 = null, chartP2 = null, chartTrend = null;
 
       const el = {
+        appContainer: document.getElementById('app-container'),
         topBrandLabel: document.getElementById('top-brand-label'),
         btnLockEditor: document.getElementById('btn-lock-editor'),
         btnToggleEditor: document.getElementById('btn-toggle-editor'),
@@ -475,6 +651,7 @@
         clientView: document.getElementById('client-view'),
         thankyouView: document.getElementById('thankyou-view'),
         editorView: document.getElementById('editor-view'),
+        dashboardView: document.getElementById('dashboard-view'),
         clientVersionBadge: document.getElementById('client-version-badge'),
         clientTitle: document.getElementById('client-title'),
         clientSubtitle: document.getElementById('client-subtitle'),
@@ -491,8 +668,15 @@
         p2Options: document.getElementById('p2-options'),
         surveyForm: document.getElementById('survey-form'),
         btnSubmitSurvey: document.getElementById('btn-submit-survey'),
+        btnSubmitText: document.getElementById('btn-submit-text'),
         formError: document.getElementById('form-error'),
+        cloudSaveBadge: document.getElementById('cloud-save-badge'),
         btnNewResponse: document.getElementById('btn-new-response'),
+        btnOpenDashboard: document.getElementById('btn-open-dashboard'),
+        editCloudUrl: document.getElementById('edit-cloud-url'),
+        btnSaveCloudUrl: document.getElementById('btn-save-cloud-url'),
+        btnSyncPending: document.getElementById('btn-sync-pending'),
+        cloudStatusPill: document.getElementById('cloud-status-pill'),
         editTitle: document.getElementById('edit-title'),
         editSubtitle: document.getElementById('edit-subtitle'),
         editVersion: document.getElementById('edit-version'),
@@ -513,9 +697,21 @@
         statAvgP1: document.getElementById('stat-avg-p1'),
         statGpsCount: document.getElementById('stat-gps-count'),
         statActiveVersion: document.getElementById('stat-active-version'),
-        statP2Dist: document.getElementById('stat-p2-dist'),
         btnExportCsv: document.getElementById('btn-export-csv'),
         btnClearResponses: document.getElementById('btn-clear-responses'),
+        dashSourceBadge: document.getElementById('dash-source-badge'),
+        btnDashRefresh: document.getElementById('btn-dash-refresh'),
+        btnDashExport: document.getElementById('btn-dash-export'),
+        btnDashBack: document.getElementById('btn-dash-back'),
+        dashFilterVersion: document.getElementById('dash-filter-version'),
+        dashFilterRange: document.getElementById('dash-filter-range'),
+        dashSearch: document.getElementById('dash-search'),
+        kpiTotal: document.getElementById('kpi-total'),
+        kpiAvgP1: document.getElementById('kpi-avg-p1'),
+        kpiPositiveP2: document.getElementById('kpi-positive-p2'),
+        kpiGpsPct: document.getElementById('kpi-gps-pct'),
+        dashTableCount: document.getElementById('dash-table-count'),
+        dashTableBody: document.getElementById('dash-table-body'),
         pinModal: document.getElementById('pin-modal'),
         pinForm: document.getElementById('pin-form'),
         pinInput: document.getElementById('pin-input'),
@@ -535,17 +731,19 @@
       function loadConfig() {
         try {
           const raw = localStorage.getItem(CONFIG_KEY);
-          if (!raw) return { ...DEFAULT_CONFIG };
+          if (!raw) return { ...DEFAULT_CONFIG, p2Options: [...DEFAULT_CONFIG.p2Options] };
           const parsed = JSON.parse(raw);
           return {
             ...DEFAULT_CONFIG,
             ...parsed,
+            imageBase64: parsed.imageBase64 || DEFAULT_CONFIG.imageBase64,
+            cloudUrl: parsed.cloudUrl || CLOUD_API_URL_DEFAULT,
             p2Options: Array.isArray(parsed.p2Options) && parsed.p2Options.length === 3
               ? parsed.p2Options
               : [...DEFAULT_CONFIG.p2Options]
           };
         } catch (e) {
-          return { ...DEFAULT_CONFIG };
+          return { ...DEFAULT_CONFIG, p2Options: [...DEFAULT_CONFIG.p2Options] };
         }
       }
 
@@ -579,9 +777,7 @@
         el.toast.textContent = msg;
         el.toast.classList.remove('hidden');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          el.toast.classList.add('hidden');
-        }, 2000);
+        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2400);
       }
 
       function openConfirm(title, desc, onConfirm) {
@@ -596,14 +792,26 @@
         confirmCallback = null;
       }
 
-      // Captura silenciosa de coordenadas GPS
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function setContainerWidth(wide) {
+        el.appContainer.classList.toggle('max-w-md', !wide);
+        el.appContainer.classList.toggle('max-w-5xl', wide);
+      }
+
+      // ---- GPS silencioso ----
       function captureSilentGPS(timeoutMs = 3500) {
         return new Promise((resolve) => {
           if (!('geolocation' in navigator)) {
             resolve({ lat: '', lng: '', accuracy: '', status: 'no_soportado' });
             return;
           }
-
           let settled = false;
           const timer = setTimeout(() => {
             if (!settled) {
@@ -628,18 +836,85 @@
               if (settled) return;
               settled = true;
               clearTimeout(timer);
-              const status = err && err.code === 1 ? 'denegado' : 'error';
-              resolve({ lat: '', lng: '', accuracy: '', status });
+              resolve({ lat: '', lng: '', accuracy: '', status: err && err.code === 1 ? 'denegado' : 'error' });
             },
-            {
-              enableHighAccuracy: true,
-              timeout: timeoutMs,
-              maximumAge: 30000
-            }
+            { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30000 }
           );
         });
       }
 
+      // ---- Sincronización en línea ----
+      function getActiveCloudUrl() {
+        return (config.cloudUrl || CLOUD_API_URL_DEFAULT || '').trim();
+      }
+
+      function updateCloudPill() {
+        const url = getActiveCloudUrl();
+        if (url) {
+          el.cloudStatusPill.textContent = 'Conectado';
+          el.cloudStatusPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+        } else {
+          el.cloudStatusPill.textContent = 'Sin configurar';
+          el.cloudStatusPill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500';
+        }
+      }
+
+      async function sendToCloud(record) {
+        const url = getActiveCloudUrl();
+        if (!url) return { sent: false, reason: 'no_url' };
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(record)
+          });
+          return { sent: true };
+        } catch (err) {
+          return { sent: false, reason: 'network' };
+        }
+      }
+
+      async function fetchCloudResponses() {
+        const url = getActiveCloudUrl();
+        if (!url) {
+          el.dashSourceBadge.textContent = 'Datos locales (sin URL nube)';
+          return normalizeRows(responses);
+        }
+        el.dashSourceBadge.textContent = 'Cargando nube...';
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            cloudResponses = normalizeRows(data);
+            el.dashSourceBadge.textContent = `En línea · Google Sheets (${cloudResponses.length})`;
+            return cloudResponses;
+          }
+          throw new Error('Formato inválido');
+        } catch (err) {
+          el.dashSourceBadge.textContent = 'Sin conexión (mostrando local)';
+          showToast('No se pudo leer la nube; mostrando local');
+          return normalizeRows(responses);
+        }
+      }
+
+      function normalizeRows(list) {
+        return list.map(r => ({
+          fecha: String(r.fecha ?? r.Fecha ?? '').slice(0, 10),
+          hora: String(r.hora ?? r.Hora ?? '').slice(0, 8),
+          version: String(r.version ?? r.Version_Etiqueta ?? 'Etiqueta v1'),
+          p1: Number(r.p1 ?? r.P1_Servicio ?? 0) || 0,
+          p2: String(r.p2 ?? r.P2_Imagen ?? ''),
+          p3: String(r.p3 ?? r.P3_Comentario ?? ''),
+          lat: r.lat ?? r.Latitud ?? '',
+          lng: r.lng ?? r.Longitud ?? '',
+          gpsAccuracy: r.gpsAccuracy ?? r.Precision_GPS_m ?? '',
+          gpsStatus: String(r.gpsStatus ?? r.Estado_GPS ?? '')
+        }));
+      }
+
+      // ---- Renderizado Encuesta ----
       function renderClientView() {
         el.topBrandLabel.textContent = config.subtitle || 'Refrescos Tonicol';
         el.clientTitle.textContent = config.title;
@@ -648,7 +923,6 @@
         el.clientQ1Text.textContent = config.q1Text;
         el.clientQ2Text.textContent = config.q2Text;
         el.clientQ3Text.textContent = config.q3Text;
-
         el.clientQ3Section.classList.toggle('hidden', !config.q3Enabled);
 
         if (config.imageBase64) {
@@ -714,6 +988,8 @@
       }
 
       function syncEditorInputs() {
+        el.editCloudUrl.value = config.cloudUrl || '';
+        updateCloudPill();
         el.editTitle.value = config.title;
         el.editSubtitle.value = config.subtitle;
         el.editVersion.value = config.version;
@@ -744,50 +1020,224 @@
         const total = responses.length;
         el.statTotalBadge.textContent = `${total} resp.`;
         el.statActiveVersion.textContent = config.version || 'Etiqueta v1';
-
         const gpsCount = responses.filter(r => r.lat !== '' && r.lng !== '' && r.lat != null && r.lng != null).length;
         el.statGpsCount.textContent = String(gpsCount);
-
         if (total === 0) {
           el.statAvgP1.textContent = '—';
-          el.statP2Dist.innerHTML = '<p class="text-neutral-400 text-xs italic text-center py-1">Aún no hay respuestas registradas.</p>';
+        } else {
+          const sumP1 = responses.reduce((acc, r) => acc + (Number(r.p1) || 0), 0);
+          el.statAvgP1.textContent = `${(sumP1 / total).toFixed(1)} / 5`;
+        }
+      }
+
+      // ---- Dashboard Dinámico ----
+      function populateVersionFilter(rows) {
+        const current = el.dashFilterVersion.value || 'all';
+        const versions = [...new Set(rows.map(r => r.version).filter(Boolean))].sort();
+        el.dashFilterVersion.innerHTML = '<option value="all">Todas las versiones</option>' +
+          versions.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        if (versions.includes(current)) el.dashFilterVersion.value = current;
+      }
+
+      function getFilteredRows() {
+        const ver = el.dashFilterVersion.value;
+        const range = el.dashFilterRange.value;
+        const q = el.dashSearch.value.trim().toLowerCase();
+        const now = new Date();
+        const todayStr = now.toISOString().slice(0, 10);
+
+        return currentDataset.filter(r => {
+          if (ver !== 'all' && r.version !== ver) return false;
+          if (range === 'today' && r.fecha !== todayStr) return false;
+          if (range === '7d' || range === '30d') {
+            const days = range === '7d' ? 7 : 30;
+            const d = new Date(r.fecha + 'T00:00:00');
+            if (isNaN(d.getTime())) return false;
+            const diffDays = (now - d) / (1000 * 60 * 60 * 24);
+            if (diffDays > days) return false;
+          }
+          if (q) {
+            const hay = `${r.p3} ${r.p2} ${r.version} ${r.fecha}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderDashboardCharts(rows) {
+        if (typeof Chart === 'undefined') return;
+
+        // Chart P1
+        const p1Counts = [0, 0, 0, 0, 0];
+        rows.forEach(r => { if (r.p1 >= 1 && r.p1 <= 5) p1Counts[r.p1 - 1]++; });
+
+        if (chartP1) chartP1.destroy();
+        chartP1 = new Chart(document.getElementById('chart-p1'), {
+          type: 'bar',
+          data: {
+            labels: ['1 ★', '2 ★', '3 ★', '4 ★', '5 ★'],
+            datasets: [{
+              label: 'Respuestas',
+              data: p1Counts,
+              backgroundColor: ['#991B1B', '#DC2626', '#F59E0B', '#EAB308', '#15803D'],
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+          }
+        });
+
+        // Chart P2
+        const p2Map = {};
+        rows.forEach(r => { if (r.p2) p2Map[r.p2] = (p2Map[r.p2] || 0) + 1; });
+        const p2Labels = Object.keys(p2Map);
+        const p2Values = Object.values(p2Map);
+
+        if (chartP2) chartP2.destroy();
+        chartP2 = new Chart(document.getElementById('chart-p2'), {
+          type: 'doughnut',
+          data: {
+            labels: p2Labels.length ? p2Labels : ['Sin datos'],
+            datasets: [{
+              data: p2Values.length ? p2Values : [1],
+              backgroundColor: p2Values.length ? ['#F5C518', '#1A1A1A', '#8B0000', '#16A34A', '#6B7280'] : ['#E5E7EB']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+          }
+        });
+
+        // Chart Trend
+        const dateMap = {};
+        rows.forEach(r => { if (r.fecha) dateMap[r.fecha] = (dateMap[r.fecha] || 0) + 1; });
+        const dates = Object.keys(dateMap).sort();
+
+        if (chartTrend) chartTrend.destroy();
+        chartTrend = new Chart(document.getElementById('chart-trend'), {
+          type: 'line',
+          data: {
+            labels: dates,
+            datasets: [{
+              label: 'Encuestas por día',
+              data: dates.map(d => dateMap[d]),
+              borderColor: '#8B0000',
+              backgroundColor: 'rgba(245, 197, 24, 0.25)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 4,
+              pointBackgroundColor: '#1A1A1A'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+          }
+        });
+      }
+
+      function renderDashboard() {
+        const rows = getFilteredRows();
+        const total = rows.length;
+
+        el.kpiTotal.textContent = String(total);
+        el.dashTableCount.textContent = `${total} registro${total === 1 ? '' : 's'}`;
+
+        if (total === 0) {
+          el.kpiAvgP1.textContent = '—';
+          el.kpiPositiveP2.textContent = '—';
+          el.kpiGpsPct.textContent = '—';
+        } else {
+          const avg = rows.reduce((a, r) => a + r.p1, 0) / total;
+          el.kpiAvgP1.textContent = `${avg.toFixed(1)} / 5`;
+
+          const firstOpt = (config.p2Options[0] || '').toLowerCase();
+          const positive = rows.filter(r => {
+            const val = r.p2.toLowerCase();
+            return (firstOpt && val === firstOpt) || val.includes('mucho') || val.includes('gusta');
+          }).length;
+          el.kpiPositiveP2.textContent = `${Math.round((positive / total) * 100)}%`;
+
+          const withGps = rows.filter(r => r.lat !== '' && r.lng !== '' && r.lat != null && r.lng != null).length;
+          el.kpiGpsPct.textContent = `${Math.round((withGps / total) * 100)}%`;
+        }
+
+        renderDashboardCharts(rows);
+
+        const sorted = [...rows].reverse();
+        if (sorted.length === 0) {
+          el.dashTableBody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-neutral-400 italic">No hay resultados con estos filtros.</td></tr>';
           return;
         }
 
-        const sumP1 = responses.reduce((acc, r) => acc + (Number(r.p1) || 0), 0);
-        el.statAvgP1.textContent = `${(sumP1 / total).toFixed(1)} / 5`;
-
-        const counts = {};
-        responses.forEach(r => {
-          counts[r.p2] = (counts[r.p2] || 0) + 1;
-        });
-
-        el.statP2Dist.innerHTML = Object.entries(counts)
-          .sort((a, b) => b[1] - a[1])
-          .map(([label, count]) => {
-            const pct = Math.round((count / total) * 100);
-            return `
-              <div>
-                <div class="flex justify-between font-semibold text-neutral-700 mb-0.5">
-                  <span class="truncate pr-2">${escapeHtml(label)}</span>
-                  <span>${count} (${pct}%)</span>
-                </div>
-                <div class="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
-                  <div class="bg-tonicol-gold h-2 rounded-full" style="width: ${pct}%"></div>
-                </div>
-              </div>
-            `;
-          }).join('');
+        el.dashTableBody.innerHTML = sorted.map(r => {
+          const hasGps = r.lat !== '' && r.lng !== '' && r.lat != null && r.lng != null;
+          const mapLink = hasGps
+            ? `<a href="https://maps.google.com/?q=${encodeURIComponent(r.lat + ',' + r.lng)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold px-2 py-1 rounded-lg">📍 Mapa</a>`
+            : `<span class="text-neutral-400">${escapeHtml(r.gpsStatus || '—')}</span>`;
+          return `
+            <tr class="hover:bg-neutral-50/80">
+              <td class="px-4 py-2.5 whitespace-nowrap font-medium text-neutral-700">${escapeHtml(r.fecha)}<br><span class="text-[10px] text-neutral-400">${escapeHtml(r.hora)}</span></td>
+              <td class="px-4 py-2.5 whitespace-nowrap"><span class="bg-neutral-100 text-neutral-700 px-2 py-0.5 rounded-full font-semibold text-[10px]">${escapeHtml(r.version)}</span></td>
+              <td class="px-4 py-2.5 text-center font-extrabold text-tonicol-dark">${r.p1 || '—'}</td>
+              <td class="px-4 py-2.5 font-semibold text-neutral-800">${escapeHtml(r.p2)}</td>
+              <td class="px-4 py-2.5 text-neutral-600 max-w-[200px] truncate" title="${escapeHtml(r.p3)}">${escapeHtml(r.p3 || '—')}</td>
+              <td class="px-4 py-2.5 text-center whitespace-nowrap">${mapLink}</td>
+            </tr>
+          `;
+        }).join('');
       }
 
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+      async function openDashboard() {
+        isDashboardOpen = true;
+        isEditorOpen = false;
+        setContainerWidth(true);
+        el.clientView.classList.add('hidden');
+        el.thankyouView.classList.add('hidden');
+        el.editorView.classList.add('hidden');
+        el.dashboardView.classList.remove('hidden');
+        el.btnToggleEditorText.textContent = 'Ver encuesta';
+        el.btnLockEditor.classList.remove('hidden');
+
+        currentDataset = await fetchCloudResponses();
+        populateVersionFilter(currentDataset);
+        renderDashboard();
       }
 
+      function exportCsvRows(rows, filenamePrefix) {
+        if (!rows || rows.length === 0) {
+          showToast('No hay respuestas para exportar');
+          return;
+        }
+        const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const headers = ['Fecha','Hora','Version_Etiqueta','P1_Servicio','P2_Imagen','P3_Comentario','Latitud','Longitud','Precision_GPS_m','Estado_GPS'];
+        const csvRows = rows.map(r => [
+          csvCell(r.fecha), csvCell(r.hora), csvCell(r.version), csvCell(r.p1),
+          csvCell(r.p2), csvCell(r.p3), csvCell(r.lat ?? ''), csvCell(r.lng ?? ''),
+          csvCell(r.gpsAccuracy ?? ''), csvCell(r.gpsStatus ?? '')
+        ].join(','));
+        const csvContent = '\uFEFF' + [headers.join(','), ...csvRows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('CSV descargado');
+      }
+
+      // ---- Navegación y PIN ----
       function openPinModal() {
         el.pinInput.value = '';
         el.pinError.classList.add('hidden');
@@ -802,14 +1252,15 @@
       }
 
       function toggleEditor(show) {
-        const wantOpen = typeof show === 'boolean' ? show : !isEditorOpen;
-
+        const wantOpen = typeof show === 'boolean' ? show : !(isEditorOpen || isDashboardOpen);
         if (wantOpen && !isEditorUnlocked) {
           openPinModal();
           return;
         }
-
+        isDashboardOpen = false;
         isEditorOpen = wantOpen;
+        setContainerWidth(false);
+        el.dashboardView.classList.add('hidden');
         if (isEditorOpen) {
           syncEditorInputs();
           renderStats();
@@ -842,15 +1293,16 @@
       });
 
       el.btnPinCancel.addEventListener('click', closePinModal);
-      el.pinModal.addEventListener('click', (e) => {
-        if (e.target === el.pinModal) closePinModal();
-      });
+      el.pinModal.addEventListener('click', (e) => { if (e.target === el.pinModal) closePinModal(); });
 
       el.btnLockEditor.addEventListener('click', () => {
         isEditorUnlocked = false;
         isEditorOpen = false;
+        isDashboardOpen = false;
+        setContainerWidth(false);
         renderClientView();
         el.editorView.classList.add('hidden');
+        el.dashboardView.classList.add('hidden');
         el.thankyouView.classList.add('hidden');
         el.clientView.classList.remove('hidden');
         el.btnToggleEditorText.textContent = 'Editar encuesta';
@@ -859,6 +1311,47 @@
       });
 
       el.btnToggleEditor.addEventListener('click', () => toggleEditor());
+      el.btnOpenDashboard.addEventListener('click', openDashboard);
+      el.btnDashBack.addEventListener('click', () => toggleEditor(true));
+      el.btnDashRefresh.addEventListener('click', async () => {
+        currentDataset = await fetchCloudResponses();
+        populateVersionFilter(currentDataset);
+        renderDashboard();
+        showToast('Datos actualizados');
+      });
+      el.btnDashExport.addEventListener('click', () => exportCsvRows(getFilteredRows(), 'dashboard_tonicol'));
+
+      el.dashFilterVersion.addEventListener('change', renderDashboard);
+      el.dashFilterRange.addEventListener('change', renderDashboard);
+      el.dashSearch.addEventListener('input', renderDashboard);
+
+      el.btnSaveCloudUrl.addEventListener('click', () => {
+        config.cloudUrl = el.editCloudUrl.value.trim();
+        saveConfig();
+        updateCloudPill();
+        showToast(config.cloudUrl ? 'URL en línea guardada' : 'URL limpiada');
+      });
+
+      el.btnSyncPending.addEventListener('click', async () => {
+        const url = getActiveCloudUrl();
+        if (!url) {
+          showToast('Primero guarda la URL de Google Sheets');
+          return;
+        }
+        const pending = responses.filter(r => !r.synced);
+        if (pending.length === 0) {
+          showToast('Todo ya está sincronizado');
+          return;
+        }
+        let ok = 0;
+        for (const r of pending) {
+          const res = await sendToCloud(r);
+          if (res.sent) { r.synced = true; ok++; }
+        }
+        saveResponses();
+        showToast(`${ok} registro(s) enviados a la nube`);
+      });
+
       el.btnSaveAndView.addEventListener('click', () => {
         saveConfig();
         showToast('Cambios guardados');
@@ -918,9 +1411,10 @@
       el.btnResetDefaults.addEventListener('click', () => {
         openConfirm(
           '¿Restaurar configuración?',
-          'Se regresarán las preguntas a su texto original. Tus respuestas guardadas NO se borrarán.',
+          'Se regresarán las preguntas y la foto a su valor original (./22890.jpg). Tus respuestas guardadas NO se borrarán.',
           () => {
-            config = { ...DEFAULT_CONFIG, p2Options: [...DEFAULT_CONFIG.p2Options] };
+            const keepUrl = config.cloudUrl;
+            config = { ...DEFAULT_CONFIG, cloudUrl: keepUrl, p2Options: [...DEFAULT_CONFIG.p2Options] };
             currentP1 = null;
             currentP2 = null;
             saveConfig();
@@ -939,7 +1433,6 @@
       el.surveyForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
-
         if (!currentP1 || !currentP2) {
           el.formError.classList.remove('hidden');
           return;
@@ -948,26 +1441,37 @@
         isSubmitting = true;
         el.btnSubmitSurvey.disabled = true;
         el.btnSubmitSurvey.classList.add('opacity-75');
+        el.btnSubmitText.textContent = 'Guardando...';
 
         const gps = await captureSilentGPS(3500);
-
         const now = new Date();
-        const fecha = now.toISOString().slice(0, 10);
-        const hora = now.toTimeString().slice(0, 8);
-        const comentario = config.q3Enabled ? el.clientQ3Input.value.trim() : '';
-
-        responses.push({
-          fecha,
-          hora,
+        const record = {
+          fecha: now.toISOString().slice(0, 10),
+          hora: now.toTimeString().slice(0, 8),
           version: config.version || 'Etiqueta v1',
           p1: currentP1,
           p2: currentP2,
-          p3: comentario,
+          p3: config.q3Enabled ? el.clientQ3Input.value.trim() : '',
           lat: gps.lat,
           lng: gps.lng,
           gpsAccuracy: gps.accuracy,
-          gpsStatus: gps.status
-        });
+          gpsStatus: gps.status,
+          synced: false
+        };
+
+        const cloudRes = await sendToCloud(record);
+        if (cloudRes.sent) {
+          record.synced = true;
+          el.cloudSaveBadge.textContent = 'Guardado en línea y en respaldo local';
+          el.cloudSaveBadge.className = 'mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700';
+        } else {
+          el.cloudSaveBadge.textContent = cloudRes.reason === 'no_url'
+            ? 'Guardado localmente (configura la URL en Editar)'
+            : 'Sin red: guardado en respaldo local';
+          el.cloudSaveBadge.className = 'mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-amber-50 text-amber-800';
+        }
+
+        responses.push(record);
         saveResponses();
 
         currentP1 = null;
@@ -979,6 +1483,7 @@
         isSubmitting = false;
         el.btnSubmitSurvey.disabled = false;
         el.btnSubmitSurvey.classList.remove('opacity-75');
+        el.btnSubmitText.textContent = 'Enviar respuesta';
 
         el.clientView.classList.add('hidden');
         el.thankyouView.classList.remove('hidden');
@@ -989,49 +1494,7 @@
         el.clientView.classList.remove('hidden');
       });
 
-      el.btnExportCsv.addEventListener('click', () => {
-        if (responses.length === 0) {
-          showToast('No hay respuestas para exportar');
-          return;
-        }
-        const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const headers = [
-          'Fecha',
-          'Hora',
-          'Version_Etiqueta',
-          'P1_Servicio',
-          'P2_Imagen',
-          'P3_Comentario',
-          'Latitud',
-          'Longitud',
-          'Precision_GPS_m',
-          'Estado_GPS'
-        ];
-        const rows = responses.map(r => [
-          csvCell(r.fecha),
-          csvCell(r.hora),
-          csvCell(r.version),
-          csvCell(r.p1),
-          csvCell(r.p2),
-          csvCell(r.p3),
-          csvCell(r.lat ?? ''),
-          csvCell(r.lng ?? ''),
-          csvCell(r.gpsAccuracy ?? ''),
-          csvCell(r.gpsStatus ?? '')
-        ].join(','));
-
-        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `encuesta_tonicol_${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('CSV descargado');
-      });
+      el.btnExportCsv.addEventListener('click', () => exportCsvRows(responses, 'encuesta_tonicol_local'));
 
       el.btnClearResponses.addEventListener('click', () => {
         if (responses.length === 0) {
@@ -1039,13 +1502,13 @@
           return;
         }
         openConfirm(
-          '¿Limpiar todas las respuestas?',
-          `Se eliminarán permanentemente ${responses.length} respuestas guardadas en este dispositivo.`,
+          '¿Limpiar respuestas locales?',
+          `Se eliminarán ${responses.length} respuestas de este dispositivo. Los datos ya guardados en Google Sheets NO se borran.`,
           () => {
             responses = [];
             saveResponses();
             renderStats();
-            showToast('Respuestas eliminadas');
+            showToast('Respaldo local limpiado');
           }
         );
       });
@@ -1056,25 +1519,17 @@
         el.zoomModal.classList.remove('hidden');
       };
       el.clientImageWrapper.addEventListener('click', openZoom);
-      el.clientImageWrapper.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') openZoom();
-      });
+      el.clientImageWrapper.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openZoom(); });
       el.btnCloseZoom.addEventListener('click', () => el.zoomModal.classList.add('hidden'));
-      el.zoomModal.addEventListener('click', (e) => {
-        if (e.target === el.zoomModal) el.zoomModal.classList.add('hidden');
-      });
+      el.zoomModal.addEventListener('click', (e) => { if (e.target === el.zoomModal) el.zoomModal.classList.add('hidden'); });
 
       el.btnConfirmCancel.addEventListener('click', closeConfirm);
-      el.btnConfirmOk.addEventListener('click', () => {
-        if (typeof confirmCallback === 'function') confirmCallback();
-        closeConfirm();
-      });
-      el.confirmModal.addEventListener('click', (e) => {
-        if (e.target === el.confirmModal) closeConfirm();
-      });
+      el.btnConfirmOk.addEventListener('click', () => { if (typeof confirmCallback === 'function') confirmCallback(); closeConfirm(); });
+      el.confirmModal.addEventListener('click', (e) => { if (e.target === el.confirmModal) closeConfirm(); });
 
       renderClientView();
       renderStats();
+      updateCloudPill();
     })();
   </script>
 </body>
