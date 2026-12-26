@@ -761,23 +761,44 @@
       if (!state.cloudUrl || !state.cloudUrl.startsWith('https://')) {
         return { ok: false, reason: 'no_url' };
       }
+
       // Payload limpio solo con las 11 llaves A–K en el orden exacto
       const payload = {};
       SHEET_HEADERS.forEach((h) => { payload[h] = record[h] ?? ''; });
 
+      // También preparamos formato form-urlencoded por si tu Apps Script usa e.parameter
+      const formData = new URLSearchParams();
+      SHEET_HEADERS.forEach((h) => { formData.append(h, String(record[h] ?? '')); });
+
       try {
-        await fetch(state.cloudUrl, {
+        // 1. Intento estándar con redirección (Apps Script redirige 302)
+        const res = await fetch(state.cloudUrl, {
           method: 'POST',
-          mode: 'no-cors',
+          redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
+        if (res.ok) {
+          return { ok: true };
+        }
+      } catch (corsErr) {
+        console.warn('Reintentando en modo no-cors por política del navegador:', corsErr);
+      }
+
+      try {
+        // 2. Respaldo en modo no-cors
+        await fetch(state.cloudUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: formData.toString()
+        });
         return { ok: true };
       } catch (err) {
+        console.error('Error enviando a Google Sheets:', err);
         return { ok: false, reason: 'network' };
       }
     }
-
     // =========================================================================
     // ENVÍO DE ENCUESTA
     // =========================================================================
