@@ -413,14 +413,35 @@
     <!-- VISTA 4: DASHBOARD DINÁMICO -->
     <!-- ======================= -->
     <section id="dashboard-view" class="hidden space-y-4 animate-fade-up">
-      <div class="bg-tonicol-dark text-white rounded-3xl shadow-md p-5 flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-extrabold leading-tight">Dashboard de Resultados</h2>
-          <p class="text-xs text-neutral-300">Datos guardados localmente en este dispositivo</p>
+      <div class="bg-tonicol-dark text-white rounded-3xl shadow-md p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold leading-tight">Dashboard de Resultados</h2>
+            <p id="dashboard-source-label" class="text-xs text-neutral-300 mt-0.5">Cargando datos...</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-refresh-dashboard" type="button" class="bg-tonicol-gold hover:bg-tonicol-goldDark text-tonicol-dark text-xs font-extrabold px-3 py-2 rounded-xl transition active:scale-95">
+              Actualizar
+            </button>
+            <button id="btn-close-dashboard" type="button" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3 py-2 rounded-xl transition">
+              Volver
+            </button>
+          </div>
         </div>
-        <button id="btn-close-dashboard" type="button" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3 py-2 rounded-xl transition">
-          Volver
-        </button>
+        <div id="dashboard-kpis" class="grid grid-cols-3 gap-2 pt-1">
+          <div class="rounded-2xl bg-white/10 px-3 py-2">
+            <div class="text-[10px] font-semibold text-neutral-300 uppercase">Total</div>
+            <div id="dash-kpi-total" class="text-lg font-extrabold text-white">0</div>
+          </div>
+          <div class="rounded-2xl bg-white/10 px-3 py-2">
+            <div class="text-[10px] font-semibold text-neutral-300 uppercase">Diseño B</div>
+            <div id="dash-kpi-b" class="text-lg font-extrabold text-tonicol-gold">—</div>
+          </div>
+          <div class="rounded-2xl bg-white/10 px-3 py-2">
+            <div class="text-[10px] font-semibold text-neutral-300 uppercase">Con GPS</div>
+            <div id="dash-kpi-gps" class="text-lg font-extrabold text-emerald-300">0</div>
+          </div>
+        </div>
       </div>
 
       <div class="bg-white rounded-3xl shadow-md border border-neutral-200 p-4">
@@ -541,6 +562,7 @@
       p3: '',
       p4: [],
       gps: { lat: '', lng: '', accuracy: '', status: 'sin_gps' },
+      remoteResponses: null,
       charts: {}
     };
 
@@ -945,16 +967,107 @@
       });
     }
 
-    function renderDashboard() {
-      const p1Data = countValues(state.responses.map((r) => r.P1_Diseño));
-      const p2Flat = state.responses.flatMap((r) => (r.P2_Razón_preferencia || '').split(',').map((s) => s.trim()).filter(Boolean));
-      const p3Data = countValues(state.responses.map((r) => r.P3_Sentimiento));
-      const p4Flat = state.responses.flatMap((r) => (r.P4_Dónde_te_enteras || '').split(',').map((s) => s.trim()).filter(Boolean));
+    function getField(row, keys) {
+      if (!row || typeof row !== 'object') return '';
+      for (const k of keys) {
+        if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+          return String(row[k]).trim();
+        }
+      }
+      return '';
+    }
+
+    function normalizeSheetRows(raw) {
+      let rows = [];
+      if (Array.isArray(raw)) rows = raw;
+      else if (raw && Array.isArray(raw.data)) rows = raw.data;
+      else if (raw && Array.isArray(raw.rows)) rows = raw.rows;
+      else if (raw && Array.isArray(raw.values)) rows = raw.values;
+
+      if (!rows.length) return [];
+
+      // Si viene como arreglo de arreglos (primera fila encabezados)
+      if (Array.isArray(rows[0])) {
+        const headers = rows[0].map((h) => String(h || '').trim());
+        return rows.slice(1).map((arr) => {
+          const obj = {};
+          headers.forEach((h, i) => { obj[h] = arr[i] ?? ''; });
+          return obj;
+        });
+      }
+
+      return rows.map((r) => ({
+        Fecha: getField(r, ['Fecha', 'fecha']),
+        Hora: getField(r, ['Hora', 'hora']),
+        Version_Etiqueta: getField(r, ['Version_Etiqueta', 'version_etiqueta', 'Version']),
+        P1_Diseño: getField(r, ['P1_Diseño', 'P1_Diseno', 'p1_diseno', 'P1']),
+        P2_Razón_preferencia: getField(r, ['P2_Razón_preferencia', 'P2_Razon_preferencia', 'p2_razon', 'P2']),
+        P3_Sentimiento: getField(r, ['P3_Sentimiento', 'p3_sentimiento', 'P3']),
+        P4_Dónde_te_enteras: getField(r, ['P4_Dónde_te_enteras', 'P4_Donde_te_enteras', 'p4_donde', 'P4']),
+        Latitud: getField(r, ['Latitud', 'latitud', 'lat']),
+        Longitud: getField(r, ['Longitud', 'longitud', 'lng']),
+        Precision_GPS_m: getField(r, ['Precision_GPS_m', 'precision_gps_m', 'accuracy']),
+        Estado_GPS: getField(r, ['Estado_GPS', 'estado_gps', 'gps_status'])
+      })).filter((r) => r.P1_Diseño || r.P2_Razón_preferencia || r.P3_Sentimiento || r.P4_Dónde_te_enteras);
+    }
+
+    async function fetchGoogleSheetsData() {
+      const label = document.getElementById('dashboard-source-label');
+      if (!state.cloudUrl || !state.cloudUrl.startsWith('https://')) {
+        state.remoteResponses = null;
+        if (label) label.textContent = 'Mostrando datos locales (sin URL configurada)';
+        return;
+      }
+
+      if (label) label.textContent = 'Sincronizando con Google Sheets...';
+      try {
+        const sep = state.cloudUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${state.cloudUrl}${sep}action=read&t=${Date.now()}`, {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const json = JSON.parse(text);
+        const normalized = normalizeSheetRows(json);
+        state.remoteResponses = normalized;
+        if (label) label.textContent = `Google Sheets en vivo · ${normalized.length} registros`;
+      } catch (err) {
+        console.warn('No se pudo leer Google Sheets (revisa doGet en Apps Script):', err);
+        state.remoteResponses = null;
+        if (label) label.textContent = `Respaldo local (${state.responses.length}) · sin lectura GET en Sheets`;
+      }
+    }
+
+    function drawDashboardCharts(dataSet) {
+      const total = dataSet.length;
+      const bCount = dataSet.filter((r) => r.P1_Diseño === state.config.labelB).length;
+      const gpsCount = dataSet.filter((r) => String(r.Estado_GPS || '').toLowerCase() === 'ok').length;
+
+      const kpiTotal = document.getElementById('dash-kpi-total');
+      const kpiB = document.getElementById('dash-kpi-b');
+      const kpiGps = document.getElementById('dash-kpi-gps');
+      if (kpiTotal) kpiTotal.textContent = total;
+      if (kpiB) kpiB.textContent = total ? `${Math.round((bCount / total) * 100)}%` : '—';
+      if (kpiGps) kpiGps.textContent = gpsCount;
+
+      const p1Data = countValues(dataSet.map((r) => r.P1_Diseño));
+      const p2Flat = dataSet.flatMap((r) => (r.P2_Razón_preferencia || '').split(',').map((s) => s.trim()).filter(Boolean));
+      const p3Data = countValues(dataSet.map((r) => r.P3_Sentimiento));
+      const p4Flat = dataSet.flatMap((r) => (r.P4_Dónde_te_enteras || '').split(',').map((s) => s.trim()).filter(Boolean));
 
       renderBarChart('chart-p1', p1Data, '#8B0000');
       renderBarChart('chart-p2', countValues(p2Flat), '#F5C518');
       renderBarChart('chart-p3', p3Data, '#1A1A1A');
       renderBarChart('chart-p4', countValues(p4Flat), '#D9A700');
+    }
+
+    async function renderDashboard() {
+      // Primero dibuja inmediatamente con lo que haya disponible
+      drawDashboardCharts(state.remoteResponses ?? state.responses);
+      // Luego intenta leer la última versión desde Google Sheets
+      await fetchGoogleSheetsData();
+      drawDashboardCharts(state.remoteResponses ?? state.responses);
     }
 
     // =========================================================================
@@ -1033,6 +1146,7 @@
     // Dashboard
     document.getElementById('btn-open-dashboard').addEventListener('click', () => showView('dashboard-view'));
     document.getElementById('btn-close-dashboard').addEventListener('click', () => showView('editor-view'));
+    document.getElementById('btn-refresh-dashboard').addEventListener('click', () => renderDashboard());
 
     // Panel Google Sheets retráctil
     document.getElementById('btn-toggle-cloud-panel').addEventListener('click', () => {
